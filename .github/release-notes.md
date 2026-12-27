@@ -1,4 +1,12 @@
-Primera actualización: el instalador ahora tiene el ícono de Glup y un nombre más claro.
+Mejoras que salieron de usar Glup todos los días.
+
+**Qué cambió**
+
+- Audio a texto: los resultados salen en orden y puedes soltar archivos nuevos sin limpiar antes.
+- Glup vuelve a abrirse solo al encender la PC y arranca recogido.
+- La isla ya no se abre sola mientras se cierra.
+- Nueva opción en Ajustes: abrir la isla al pasar el cursor o solo al hacer clic.
+- Tu PC muestra bien cuánto tiempo lleva encendida.
 
 **Cómo instalarlo**
 
