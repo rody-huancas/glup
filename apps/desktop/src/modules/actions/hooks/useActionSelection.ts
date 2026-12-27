@@ -1,4 +1,5 @@
 import { LOADING_SLOW_DELAY } from '@/modules/actions/constants/loading';
+import { GROWING_ACTIONS } from '@/modules/actions/constants/implemented';
 import { ACTIONS_TIMING } from '@/modules/actions/constants/timing';
 import type { FileInfo } from '@/modules/actions/interfaces/fileInfo';
 import type { FileSelection } from '@/modules/actions/interfaces/fileSelection';
@@ -228,9 +229,17 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
   // "Reducir peso · contrato.pdf", with the selection's icon.
   const describe = useCallback((actionId: ActionId, current: FileSelection): Omit<TaskSpec, 'run'> => {
-    const label = current.actions.find((action) => action.id === actionId)?.label ?? '';
+    const label   = current.actions.find((action) => action.id === actionId)?.label ?? '';
+    const titleOf = (files: FileInfo[]) => `${label} · ${getSelectionSummary({ ...current, files }).label}`;
 
-    return { title: `${label} · ${getSelectionSummary(current).label}`, actionId, type: current.type, fileCount: current.files.length, owner: 'home' };
+    return {
+      title     : titleOf(current.files),
+      actionId,
+      type      : current.type,
+      fileCount : current.files.length,
+      owner     : 'home',
+      titleWith : GROWING_ACTIONS.includes(actionId) ? (added) => titleOf([...current.files, ...added]) : undefined,
+    };
   }, []);
 
   // Queued in the task store (one at a time); the selection is done and the panel shows the task.
