@@ -256,6 +256,8 @@ pub fn run() {
             services::island_window::remember_frame(&window);
             services::island_window::set_area(&window, services::island_window::INITIAL_AREA, services::island_window::PLAIN_AREA)?;
             services::visibility::apply(app.handle());
+            // Before the tray, whose checkbox shows whether Windows opens it.
+            services::startup::fix_entry(app.handle());
             services::tray::create(app.handle())?;
             services::cursor_tracker::spawn(app.handle().clone());
             services::fullscreen_watcher::spawn(app.handle().clone());
