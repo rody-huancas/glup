@@ -21,6 +21,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::services::{
     dev_build,
     settings::{self, Settings},
+    startup,
 };
 
 pub const REQUEST_EVENT: &str = "explorer-request";
@@ -195,7 +196,9 @@ pub fn installer_mode(args: &[String]) -> bool {
     if args.iter().any(|arg| arg == INSTALL_ARG) {
         // Only an installed Glup is put in the Explorer (a development build writes nothing outside).
         if let Some(exe) = current_exe().filter(|_| dev_build::shell_allowed()) {
-            apply(&saved_settings(), &exe);
+            let settings = saved_settings();
+            apply(&settings, &exe);
+            startup::fix_entry_of(&exe, settings.autostart);
         }
         return true;
     }
