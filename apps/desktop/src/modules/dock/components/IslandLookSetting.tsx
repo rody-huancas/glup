@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { IslandOpenSetting } from '@/modules/dock/components/IslandOpenSetting';
 import { LookOption } from '@/modules/dock/components/LookOption';
 import { REVEAL_DELAYS } from '@/modules/dock/constants/dock';
 import { LOOK_TEXTS } from '@/modules/dock/constants/texts';
@@ -18,7 +19,7 @@ interface IslandLookSettingProps {
 
 // Ajustes › General, next to "Posición de Glup": the island as always, hidden (modo oculto, with the
 // delay before it comes out and a warning if the taskbar hides on the same edge) or a floating bubble;
-// and the shortcut that opens and closes it.
+// what opens it, and the shortcut that opens and closes it.
 export const IslandLookSetting = ({ edge }: IslandLookSettingProps) => {
   const look     = useIslandLook();
   const shortcut = useShortcutView('island').view;
@@ -38,6 +39,7 @@ export const IslandLookSetting = ({ edge }: IslandLookSettingProps) => {
         <LookOption label={LOOK_TEXTS.hidden} hint={LOOK_TEXTS.hiddenHint} selected={hidden} onChoose={() => look.choose('hidden')} />
         <LookOption label={LOOK_TEXTS.bubble} hint={LOOK_TEXTS.bubbleHint} selected={look.rest === 'bubble'} onChoose={() => look.choose('bubble')} />
       </div>
+      <IslandOpenSetting rest={look.rest} open={look.open} onChoose={look.chooseOpen} />
       {hidden && (
         <div className="flex items-center justify-between gap-4 pl-1">
           <span className="flex flex-col">
