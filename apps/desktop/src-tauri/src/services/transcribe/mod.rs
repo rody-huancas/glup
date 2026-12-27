@@ -37,6 +37,7 @@ use crate::services::{
     naming::{output_path, OutputKind, OutputNameParams},
     progress::{self, DownloadSpan, Stage},
     settings,
+    task_files::TaskFiles,
     tasks::TaskSummary,
     text::compose::to_windows_lines,
     transcribe::{
@@ -253,6 +254,8 @@ pub struct TranscribeReport {
     pub cancelled : bool,
     // The history line, to point it at the .txt if it is saved.
     pub entry_id  : Option<String>,
+    // Every file of the batch, the ones that joined it included (the .srt is named after them).
+    pub paths     : Vec<String>,
 }
 
 fn file_name(path: &Path) -> String {
@@ -264,10 +267,13 @@ pub struct Heard {
     pub files     : Vec<FileSegments>,
     pub seconds   : f64,
     pub cancelled : bool,
+    // The files of the request and the ones that joined while it listened, in order.
+    pub paths     : Vec<PathBuf>,
 }
 
 // Every file in turn: read its sound and listen to it (on the card or the processor). Cancelar stops
-// Whisper right away; what was finished before stays. "Subtítulos" uses it too.
+// Whisper right away; what was finished before stays. Files dropped meanwhile are listened to after the
+// rest. "Subtítulos" uses it too.
 pub fn listen_files(app: &AppHandle, request: &TranscribeRequest) -> Result<Heard, String> {
     let ffmpeg  = video_tool::ffmpeg_path(app).ok_or_else(|| MISSING_ERROR.to_string())?;
     let model   = model_path(&models_folder(app)?, request.options.level.model());
@@ -279,9 +285,10 @@ pub fn listen_files(app: &AppHandle, request: &TranscribeRequest) -> Result<Hear
     control.begin(&request.task_id);
     let cancel  = Arc::new(AtomicBool::new(false));
     let session = app.state::<Arc<TranscribeSession>>().inner().clone();
-    let total   = request.paths.len();
+    let added   = app.state::<TaskFiles>();
     let clock   = StageClock::start();
 
+    let mut paths     = request.paths.iter().map(PathBuf::from).collect::<Vec<_>>();
     let mut files     = Vec::new();
     let mut seconds   = 0.0;
     let mut cancelled = false;
@@ -307,12 +314,21 @@ pub fn listen_files(app: &AppHandle, request: &TranscribeRequest) -> Result<Hear
         clock.lap("cargar el modelo");
     }
     if control.cancelled.load(Ordering::SeqCst) {
-        return Ok(Heard { files, seconds, cancelled: true });
+        return Ok(Heard { files, seconds, cancelled: true, paths });
     }
 
-    for (index, path) in request.paths.iter().map(PathBuf::from).enumerate() {
+    for index in 0.. {
+        if index == paths.len() {
+            paths.extend(added.take(request.task_id.as_deref()));
+        }
+        let Some(path) = paths.get(index).cloned() else {
+            break;
+        };
+
         let name   = file_name(&path);
+        let known  = paths.len();
         let report = |done: f64| {
+            let total   = total_files(app, &request.task_id, known);
             let percent = (done * 100.0).round() as u32;
             let detail  = if total > 1 { format!("{name} · {percent} %") } else { format!("{percent} %") };
             emit(app, ActionProgress {
@@ -348,6 +364,7 @@ pub fn listen_files(app: &AppHandle, request: &TranscribeRequest) -> Result<Hear
             language    : request.options.language.map(LanguageCode::code),
             cancel      : cancel.clone(),
             on_progress : Box::new(move |percent| {
+                let total = total_files(&progress_app, &progress_task, known);
                 let done  = DECODE_SHARE + (1.0 - DECODE_SHARE) * percent.clamp(0, 100) as f64 / 100.0;
                 let shown = (done * 100.0).round() as u32;
                 emit(&progress_app, ActionProgress {
@@ -393,13 +410,18 @@ pub fn listen_files(app: &AppHandle, request: &TranscribeRequest) -> Result<Hear
             }
         }
     }
-    Ok(Heard { files, seconds, cancelled })
+    Ok(Heard { files, seconds, cancelled, paths })
+}
+
+// The files known so far and the ones waiting to join.
+fn total_files(app: &AppHandle, task: &Option<String>, known: usize) -> usize {
+    known + app.state::<TaskFiles>().waiting(task.as_deref())
 }
 
 // "Pasar audio a texto": what was heard, as text with paragraphs and as subtitles.
 pub fn transcribe(app: &AppHandle, request: TranscribeRequest) -> Result<TranscribeReport, String> {
-    let clock                              = StageClock::start();
-    let Heard { files, seconds, cancelled } = listen_files(app, &request)?;
+    let clock                                     = StageClock::start();
+    let Heard { files, seconds, cancelled, paths } = listen_files(app, &request)?;
     emit(app, ActionProgress::at(&request.task_id, Stage::Saving));
 
     let text      = compose(&files);
@@ -413,7 +435,7 @@ pub fn transcribe(app: &AppHandle, request: TranscribeRequest) -> Result<Transcr
     });
 
     clock.lap("armar el texto y el historial");
-    Ok(TranscribeReport { text, subtitles, seconds: seconds.round() as u64, cancelled, entry_id })
+    Ok(TranscribeReport { text, subtitles, seconds: seconds.round() as u64, cancelled, entry_id, paths: paths.iter().map(|path| path.to_string_lossy().into_owned()).collect() })
 }
 
 // How long each stage took, in the log (to see where the time goes).

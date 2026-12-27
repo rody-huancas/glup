@@ -1,5 +1,6 @@
 import { LOADING_SLOW_DELAY } from '@/modules/actions/constants/loading';
 import { ACTIONS_TIMING } from '@/modules/actions/constants/timing';
+import type { FileInfo } from '@/modules/actions/interfaces/fileInfo';
 import type { FileSelection } from '@/modules/actions/interfaces/fileSelection';
 import type { LoadResult } from '@/modules/actions/interfaces/loadResult';
 import type { PendingSelection } from '@/modules/actions/interfaces/pendingSelection';
@@ -499,14 +500,15 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
     const paths       = selection.paths;
     const destination = destinationRef.current;
-    const name        = getSelectionSummary(selection).label;
+    const titleOf     = (files: FileInfo[]) => TRANSCRIBE_TEXTS.taskTitle(getSelectionSummary({ ...selection, files }).label);
     const spec: TaskSpec = {
-      title     : TRANSCRIBE_TEXTS.taskTitle(name),
+      title     : titleOf(selection.files),
       actionId  : 'transcribe',
       type      : selection.type,
       fileCount : paths.length,
       owner     : 'home',
-      run       : ({ taskId }) => transcribeAudio({ paths, options, taskId }).then((report) => toTranscribeResult({ report, paths, destination })),
+      titleWith : (added) => titleOf([...selection.files, ...added]),
+      run       : ({ taskId }) => transcribeAudio({ paths, options, taskId }).then((report) => toTranscribeResult({ report, destination })),
     };
 
     runOrLearn({ spec, needs: options.level === 'fast' ? 'transcribe-fast' : 'transcribe-precise' });
