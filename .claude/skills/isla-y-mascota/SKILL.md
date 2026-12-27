@@ -74,6 +74,10 @@ visible y clicable** al estado actual, para que los clics alrededor lleguen a la
   del largo de la pastilla, o un cuadrado de 24 px en la esquina, más 8 px hacia adentro de la pantalla; `zone_hit`, con
   pruebas) y la isla se abre si el cursor se queda ahí el retraso de Ajustes (`reveal`, de 0,15 a
   0,8 s; `getToggleDelay`). Arrastrar un archivo al borde la abre igual y se suelta en el panel.
+- **Oculta y «Al hacer clic»** (ver «Abrir la isla»): el borde no abre el panel, **asoma** la pastilla
+  (`peeking`, evento `peek`, `useIslandPeek`), que se dibuja con el `placement` de la pastilla y sí es
+  clicable. Un clic la abre; si el cursor se va 300 ms, se desvanece y vuelve a quedar oculta. Abierta
+  desde ahí, se recoge en la pastilla y después se esconde.
 - También la abren su **atajo** («Abrir y cerrar Glup», Ctrl+Alt+Shift+G por defecto; abre y cierra,
   y toma el foco para Esc) y «Abrir Glup» de la bandeja. Se recoge como siempre: al salir el cursor,
   con Esc o con el atajo.
@@ -108,7 +112,7 @@ visible y clicable** al estado actual, para que los clics alrededor lleguen a la
   mover (menos de `DRAG_THRESHOLD` px) la abre; presionar y mover la arrastra, y mientras se arrastra
   nunca se abre. Al pasar el cursor solo se agranda un poco (la forma `hover`; con movimiento reducido,
   nada) y el cursor es la mano. La burbuja en reposo es un **botón** («Abrir Glup»,
-  `IslandBubbleButton`) que responde a Enter y Espacio con el foco.
+  `IslandOpenButton`) que responde a Enter y Espacio con el foco.
 - **Abierta, no se cierra al salir el cursor** (`closesOnLeave`): se cierra con un clic afuera (la
   ventana pierde el foco → evento `outside`, salvo que algo la retenga, como un diálogo nativo), con
   Esc, con el atajo o con un clic en Glup. Al abrirse toma el foco para eso.
@@ -187,6 +191,20 @@ solo traduce cada fase en animación, región y foco.
   sus acciones a la vista (sin ejecutar) queda **pendiente**: la pastilla recogida muestra un puntito
   lila y, al abrir, Inicio la muestra tal como estaba. Se descarta solo al cerrarla (x o «Volver»), al
   soltar otros archivos o a los 10 minutos con la isla recogida.
+
+### Abrir la isla
+
+- Ajustes › General › «Abrir la isla» (`islandOpen` en `settings.json`: `hover`, por defecto, o
+  `click`; en la máquina, `opens`). Con `click` el cursor solo la infla e ilumina; la pastilla entera es
+  un botón (`IslandOpenButton`, Enter y Espacio) y, abierta así, se recoge al salir el cursor como
+  siempre. La burbuja se abre siempre con un clic y no ofrece la opción. Un archivo arrastrado, el atajo
+  y la bandeja la abren igual en los dos modos.
+- **La región y la zona del cursor son dos cosas.** La región (`dockRegion`) cubre toda la animación; la
+  zona (`dockZone`, `zone` en `set_island_area`) es donde el cursor cuenta como «encima»: el tamaño que se
+  ve o, mientras se mueve, el tamaño al que va. Al empezar a recogerse la zona ya es la pastilla. Nunca
+  se mide el cursor contra la región.
+- Las esperas viven en `ISLAND_TIMING` (`dwell`, `leaveDelay`) y las decide `getToggleDelay` con
+  `cursorHolds` (cerrada, solo si está quieta y el cursor la abre; abierta, si el cursor está encima).
 
 ### Arranque y bienvenida
 
