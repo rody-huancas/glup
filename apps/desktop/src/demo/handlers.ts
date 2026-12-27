@@ -91,7 +91,6 @@ export const handlers: Record<string, Handler> = {
   get_disk_space         : () => ({ free: 128 * GB, total: 476 * GB }),
   get_downloads_to_sort  : () => ({ folder: 'C:\\Users\\Ana\\Downloads', count: 64, bytes: 2.3 * GB }),
   take_explorer_requests : explorer,
-  take_launch_open       : () => false,
   get_launch_info        : () => ({ autostart: true }),
   get_island_screens     : () => [{ id: 'demo', primary: true, scale: 1, bounds: { x: 0, y: 0, ...SCREEN }, work: { x: 0, y: 0, width: SCREEN.width, height: SCREEN.height - TASKBAR } }],
   set_island_frame       : ({ request }) => islandFrame.setFrame(request),

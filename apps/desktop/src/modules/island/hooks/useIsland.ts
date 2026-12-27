@@ -12,7 +12,6 @@ import { useIslandMachine } from '@/modules/island/hooks/useIslandMachine';
 import { useIslandSignals } from '@/modules/island/hooks/useIslandSignals';
 import { useIslandTimeline } from '@/modules/island/hooks/useIslandTimeline';
 import { useIslandWatchdog } from '@/modules/island/hooks/useIslandWatchdog';
-import { useLaunchOpen } from '@/modules/island/hooks/useLaunchOpen';
 import type { IslandNotice } from '@/modules/island/interfaces/islandNotice';
 import type { HoldReason } from '@/modules/island/types/holdReason';
 import { createIslandElements } from '@/modules/island/utils/elements';
@@ -130,8 +129,6 @@ export const useIsland = () => {
   const onCapture         = useCallback((on: boolean) => send({ type: 'capture', on }), [send]);
 
   const { inside, dragging } = useIslandSignals({ onFullscreenEnter, onFullscreenExit, onOpenRequest: openPinned, onShowRequest: openByClick, onTrayVisibility, onCapture });
-
-  useLaunchOpen({ onOpen: openPinned });
 
   useEffect(() => {
     logPosition(`cursor ${inside ? 'dentro' : 'fuera'} de la isla`);
