@@ -62,7 +62,7 @@ export const IslandLookSetting = ({ edge }: IslandLookSettingProps) => {
       {look.intro && (
         <ConfirmDialog
           title={LOOK_TEXTS.introTitle}
-          body={LOOK_TEXTS.introBody(keys)}
+          body={LOOK_TEXTS.introBody(keys, look.open)}
           cancel={LOOK_TEXTS.introKeep}
           confirm={LOOK_TEXTS.introOk}
           onCancel={look.backToIsland}
