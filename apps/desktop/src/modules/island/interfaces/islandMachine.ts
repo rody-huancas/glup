@@ -25,6 +25,9 @@ export interface IslandMachine {
   rest       : IslandRest;
   // What opens it: the cursor resting on it, or only a click.
   opens      : IslandOpen;
+  // Hidden at rest and opened with a click: the cursor against its edge brought the pill out, to be
+  // clicked. It hides again when the cursor leaves; the panel opens from it and closes into it.
+  peeking    : boolean;
   notice     : IslandNotice | null;
   // Bumped by every hard reset (tray, watchdog), so the view snaps back to a clean pill.
   resets     : number;
@@ -50,6 +53,7 @@ export type IslandEvent =
   | { type: 'moving'; on: boolean }
   | { type: 'rest'; rest: IslandRest }
   | { type: 'opens'; opens: IslandOpen }
+  | { type: 'peek'; on: boolean }
   | { type: 'outside' }
   | { type: 'reset' }
   | { type: 'holds'; holds: HoldReason[] };
