@@ -155,7 +155,7 @@ export const useIslandTimeline = ({ elements, mascotRef, placementRef }: UseIsla
           cues           : mascot,
           farewell       : current.farewell,
           onRender       : render,
-          onShapeSettled : () => void setArea('expanded'),
+          onShapeSettled : () => void setArea('expanded', current.target),
         });
 
         if (!timeline) {
@@ -180,6 +180,7 @@ export const useIslandTimeline = ({ elements, mascotRef, placementRef }: UseIsla
     stopNotice();
     if (target === 'collapsed') mascot.stopIdle();
     if (target === 'expanded') await setArea('frame');
+    else void setArea('expanded', 'collapsed');
     if (motion.current !== current) return;
 
     if (current.target !== target) {
@@ -198,7 +199,7 @@ export const useIslandTimeline = ({ elements, mascotRef, placementRef }: UseIsla
     current.target = target;
 
     if (target === 'collapsed') mascot.stopIdle();
-    if (current.builtFor === 'expanded') void setArea('frame');
+    void setArea(current.builtFor === 'expanded' ? 'frame' : 'expanded', target);
     if (!current.timeline) return;
 
     if (target === current.builtFor) current.timeline.play();
