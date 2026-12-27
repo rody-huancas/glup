@@ -24,6 +24,8 @@ export const INITIAL_MACHINE: IslandMachine = {
 
 const OPEN_PHASES: IslandPhase[]   = ['expanding', 'expanded'];
 const CLOSED_PHASES: IslandPhase[] = ['collapsed', 'collapsing', 'notice'];
+// Closed and still: while it closes the cursor does not open it.
+const RESTING_PHASES: IslandPhase[] = ['collapsed', 'notice'];
 
 const isHiddenBy = (machine: IslandMachine): boolean => machine.fullscreen || machine.trayHidden || machine.capturing;
 
@@ -156,9 +158,13 @@ export const isSettledPhase = (phase: IslandPhase): boolean => phase === 'collap
 
 export const hoverEnabled = (machine: IslandMachine): boolean => machine.inside && !machine.locked && !machine.moving;
 
-// The pill opens when the cursor rests on it; the bubble only reacts (it grows a little) and opens with a
-// click, so dragging it never opens it.
-export const hoverOpens = (machine: IslandMachine): boolean => hoverEnabled(machine) && machine.rest !== 'bubble';
+// The still pill opens when the cursor rests on it; the bubble only
+// reacts (it grows a little) and opens with a click, so dragging it never opens it.
+export const hoverOpens = (machine: IslandMachine): boolean =>
+  hoverEnabled(machine) && machine.rest !== 'bubble' && RESTING_PHASES.includes(machine.phase);
+
+// The cursor for the open and close timers: closed, only when resting there opens it; open, being on it.
+export const cursorHolds = (machine: IslandMachine): boolean => (OPEN_PHASES.includes(machine.phase) ? machine.inside : hoverOpens(machine));
 
 // Leaving the panel does not close it while pinned or while the person is in the middle of something.
 // Glup eating or working no longer counts: tasks go on in the background with the pill's progress.

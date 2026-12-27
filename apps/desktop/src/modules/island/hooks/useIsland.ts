@@ -16,7 +16,7 @@ import type { IslandNotice } from '@/modules/island/interfaces/islandNotice';
 import type { HoldReason } from '@/modules/island/types/holdReason';
 import { createIslandElements } from '@/modules/island/utils/elements';
 import { logBubble, logNav, logPosition } from '@/modules/island/utils/islandLog';
-import { closesOnLeave, closesOnOutside, hoverEnabled, hoverOpens, toIslandState } from '@/modules/island/utils/islandMachine';
+import { closesOnLeave, closesOnOutside, cursorHolds, hoverEnabled, toIslandState } from '@/modules/island/utils/islandMachine';
 import { askedToOpen } from '@/modules/island/utils/responsiveness';
 import { useMainWindow } from '@/modules/main-window/hooks/useMainWindow';
 import type { PanelControlsProps } from '@/modules/main-window/interfaces/mainPanel';
@@ -169,7 +169,7 @@ export const useIsland = () => {
   // The bubble opens with a click and does not close when the cursor leaves (see hoverOpens).
   useIslandAutoToggle({
     state,
-    inside   : hoverOpens(machine),
+    inside   : cursorHolds(machine),
     dragging,
     blocked  : !closesOnLeave(machine),
     reveal   : hidden ? dock.reveal : null,

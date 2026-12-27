@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IslandEvent, IslandMachine } from '@/modules/island/interfaces/islandMachine';
 import { getIslandArea } from '@/modules/island/utils/islandArea';
 import { getToggleDelay } from '@/modules/island/utils/collapseDelay';
-import { areaKindFor, checkInvariants, closesOnLeave, hoverEnabled, hoverOpens, INITIAL_MACHINE, isHeldOpen, islandReducer, toIslandState } from '@/modules/island/utils/islandMachine';
+import { areaKindFor, checkInvariants, closesOnLeave, cursorHolds, hoverEnabled, hoverOpens, INITIAL_MACHINE, isHeldOpen, islandReducer, toIslandState } from '@/modules/island/utils/islandMachine';
 
 const NOTICE = { message: 'Listo · contrato.pdf', tone: 'success' as const };
 
@@ -310,5 +310,27 @@ describe('island machine', () => {
       const area = getIslandArea(areaKindFor(phase as IslandMachine['phase']));
       return area.width >= pill.width && area.height >= pill.height;
     })).toBe(true);
+  });
+});
+
+// What the open and close timers would do now.
+const delayOf = (machine: IslandMachine): number | null =>
+  getToggleDelay({ state: toIslandState(machine.phase), inside: cursorHolds(machine), dragging: false, blocked: !closesOnLeave(machine) });
+
+describe('opening and closing with the cursor', () => {
+  it('while it closes the cursor does not open it; once closed it has to rest there again', () => {
+    const closing = run([...OPEN, { type: 'pointer', inside: false }, { type: 'collapse', farewell: false }, { type: 'pointer', inside: true }]);
+    expect(closing.phase).toBe('collapsing');
+    expect(delayOf(closing)).toBeNull();
+
+    const closed = run([{ type: 'settled', phase: 'collapsed' }], closing);
+    expect(delayOf(closed)).toBe(200);
+    expect(delayOf(run([{ type: 'pointer', inside: false }], closed))).toBeNull();
+  });
+
+  it('open, it stays while the cursor is on it and closes a moment after it leaves', () => {
+    const open = run(OPEN);
+    expect(delayOf(open)).toBeNull();
+    expect(delayOf(run([{ type: 'pointer', inside: false }], open))).toBe(300);
   });
 });
