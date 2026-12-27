@@ -1,12 +1,12 @@
 import { PERFORMANCE_TEXTS } from '@/modules/performance/constants/texts';
 import type { Overview } from '@/modules/performance/interfaces/overview';
-import { batteryHealthPhrase, batteryStatePhrase, shouldRestart, uptimeText } from '@/modules/performance/utils/phrases';
+import { batteryHealthPhrase, batteryStatePhrase, restartedBefore, shouldRestart, uptimeText } from '@/modules/performance/utils/phrases';
 
 interface PowerAndTimeProps {
   overview: Overview;
 }
 
-// The battery (only on a PC that has one) and the time since the last restart.
+// The battery (only on a PC that has one), how long it has been on and, when it was another day, its last full restart.
 export const PowerAndTime = ({ overview }: PowerAndTimeProps) => {
   const battery = overview.battery;
   const restart = shouldRestart(overview.restarted);
@@ -23,6 +23,12 @@ export const PowerAndTime = ({ overview }: PowerAndTimeProps) => {
         </div>
       )}
       <p className="text-text">{PERFORMANCE_TEXTS.uptime(uptimeText(overview.onSeconds))}</p>
+      {restartedBefore(overview.onSeconds, overview.restarted) && (
+        <div className="flex flex-col gap-0.5">
+          <p className="text-text">{PERFORMANCE_TEXTS.restarted(uptimeText(overview.restarted))}</p>
+          <p className="text-muted">{PERFORMANCE_TEXTS.restartedTip}</p>
+        </div>
+      )}
       {restart && <p className="text-warn">{PERFORMANCE_TEXTS.restart}</p>}
     </div>
   );

@@ -22,6 +22,8 @@ export const PERFORMANCE_TEXTS = {
   worn         : 'Ya no dura como nueva: es normal con los años',
   noHealth     : 'Windows no dice cómo está su salud',
   uptime       : (text: string) => `Encendida hace ${text}`,
+  restarted    : (text: string) => `Último reinicio completo: hace ${text}`,
+  restartedTip : 'Al apagarla o suspenderla, Windows guarda una parte para encender más rápido. Solo «Reiniciar» lo hace empezar de cero.',
   restart      : 'Hace varios días que no reinicias. Reiniciar de vez en cuando deja a Windows como nuevo.',
   topTitle     : 'Lo que más está usando',
   topHint      : 'Por app, con todos sus procesos. Se actualiza cada 2 segundos.',
