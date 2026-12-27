@@ -89,6 +89,8 @@ pub fn run() {
             commands::links::open_issues,
             commands::actions::run_action,
             commands::actions::cancel_action,
+            commands::actions::add_task_files,
+            commands::actions::take_task_files,
             commands::actions::begin_page_images,
             commands::actions::save_page_image,
             commands::actions::finish_page_images,
