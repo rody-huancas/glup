@@ -4,7 +4,7 @@ use tauri::{AppHandle, WebviewWindow};
 use crate::services::{
     island_drag,
     island_window::{self, AreaShape, AreaState, FrameRequest, IslandRect, IslandScreen, IslandStatus},
-    settings::{self, BubbleSpot, IslandDock, IslandRest, Settings},
+    settings::{self, BubbleSpot, IslandDock, IslandOpen, IslandRest, Settings},
     taskbar,
 };
 
@@ -51,17 +51,19 @@ pub fn begin_island_drag(app: AppHandle) {
 #[serde(rename_all = "camelCase")]
 pub struct IslandModeRequest {
     pub rest         : Option<IslandRest>,
+    pub open         : Option<IslandOpen>,
     pub reveal_delay : Option<u32>,
     pub intro_seen   : Option<bool>,
 }
 
-// "Cómo se muestra" in Ajustes: island, hidden or bubble, the delay before a hidden one comes out, and
+// "Cómo se muestra" in Ajustes: island, hidden or bubble, what opens it, the delay before a hidden one comes out, and
 // whether its notice was seen. What is not sent stays as it was.
 #[tauri::command]
 pub fn set_island_mode(app: AppHandle, request: IslandModeRequest) -> Result<(), String> {
     let saved = settings::read(&app).settings;
     let next  = Settings {
         island_rest       : request.rest.unwrap_or(saved.island_rest),
+        island_open       : request.open.unwrap_or(saved.island_open),
         reveal_delay      : request.reveal_delay.or(saved.reveal_delay),
         hidden_intro_seen : request.intro_seen.unwrap_or(saved.hidden_intro_seen),
         ..saved
