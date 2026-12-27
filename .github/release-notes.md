@@ -3,7 +3,8 @@ Mejoras que salieron de usar Glup todos los días.
 **Qué cambió**
 
 - Audio a texto: los resultados salen en orden y puedes soltar archivos nuevos sin limpiar antes.
-- Glup vuelve a abrirse solo al encender la PC y arranca recogido.
+- Si Glup dejó de abrirse al encender la PC, actívalo una vez en Ajustes y ya no se pierde. Además,
+  arranca recogido.
 - La isla ya no se abre sola mientras se cierra.
 - Nueva opción en Ajustes: abrir la isla al pasar el cursor o solo al hacer clic.
 - Tu PC muestra bien cuánto tiempo lleva encendida.
