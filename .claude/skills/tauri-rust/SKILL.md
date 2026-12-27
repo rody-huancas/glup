@@ -40,6 +40,9 @@ src-tauri/
    su etapa (`ActionProgress::at(task, Stage::…)`): cargar un modelo es `Preparing`; escribir, la red
    de seguridad, el ZIP y el historial, `Saving`; el hash y desempaquetar, `Verifying`. Varias
    descargas de una tarea se cuentan como una sola con `DownloadSpan`.
+   Una tarea que admite archivos mientras corre los recibe por `services/task_files.rs` (`TaskFiles`):
+   `add` los deja en espera, `take` los recoge entre archivo y archivo, y un `take` vacío cierra la tanda
+   (el siguiente `add` devuelve false y la interfaz empieza otra).
 4. **Cancelación** con una bandera compartida (`ActionControl`) que se revisa entre archivos o
    páginas. Cada llamada de una tarea empieza con `control.begin(&task_id)` (nunca
    `cancelled.store(false)`): así una tarea hecha de varias llamadas (descargar y luego la acción)
