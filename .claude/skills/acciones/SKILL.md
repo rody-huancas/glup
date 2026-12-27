@@ -66,6 +66,13 @@ mismo: suelta, Glup come, elige, Glup trabaja, resultado.
 
 ## Reglas de las acciones
 
+- **Orden.** Lo que se suelta junto va en orden natural de nombre (`naturalOrder`: audio 2 antes que
+  audio 10) y entre tandas en el orden en que llegó. Los resultados y «Copiar todo» respetan siempre ese
+  orden, aunque se procesen en paralelo.
+- **Tanda nueva.** Con la anterior terminada, soltar archivos nuevos quita solo sus resultados de la vista
+  (los archivos hechos se quedan donde están). Con la anterior trabajando, los que sirvan para la misma
+  acción se suman al final (`GROWING_ACTIONS` en TypeScript y en Rust, `joinTask`). Las que hacen un solo
+  resultado con todos (unir, ZIP, a PDF) no crecen: los archivos nuevos empiezan su propia selección.
 - **El original nunca se toca.** Siempre un archivo nuevo, en el destino elegido.
 - **Nada sale de la computadora.** Ninguna acción usa servicios en línea.
 - **Formatos y casos raros**: un archivo protegido con contraseña, roto o en un formato que no se
