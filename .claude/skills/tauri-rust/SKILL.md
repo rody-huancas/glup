@@ -124,6 +124,11 @@ src-tauri/
     El tiempo encendida sale del reloj de energía de Windows (`PowerClock` en `system.rs`:
     `QueryInterruptTime` y `LastWakeTime`), no del registro de eventos: cuenta desde lo último entre el
     arranque completo y la vuelta de una suspensión, hibernación o apagado con «inicio rápido».
+    «Abrir al encender» (`services/startup.rs`): la entrada de `HKCU\…\Run` la escribe Glup con la ruta
+    entre comillas y la elección se guarda en `settings.autostart`. `fix_entry` la repara en cada
+    arranque (si el programa se movió o el desinstalador la borró) y también desde el instalador; se lee
+    como activa solo si apunta a un programa que existe y el Administrador de tareas no la apagó. En
+    desarrollo no se toca, salvo con `GLUP_DEV_SHELL=1`.
     «Ordenar una carpeta» (`services/folder_sort/`): lo que decide es puro y con pruebas en carpetas
     temporales (`classify.rs` lee `categories.json` con `include_str!`; `filters.rs`, `plan.rs`); mover
     es `mover.rs` (renombrar sin reemplazar, o copiar y comparar si cruza de disco) y deshacer,

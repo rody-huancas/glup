@@ -189,16 +189,11 @@ solo traduce cada fase en animación, región y foco.
 
 ### Arranque y bienvenida
 
-- **Inicio con Windows** (`tauri-plugin-autostart`, opción en Ajustes › General y casilla en la
-  bandeja, siempre con el estado real del sistema): Windows lo abre con `--autostart` y Glup arranca
-  como la pastilla recogida, sin desplegarse ni hacer ruido.
-- **Abierto a mano** (menú Inicio, acceso directo, sin `--autostart`; `useLaunchOpen`): la isla se
-  despliega fijada al arrancar, como «Abrir Glup», para que se note que se abrió. Lo decide Rust una
-  sola vez por proceso (`take_launch_open` devuelve true solo la primera vez): el webview puede
-  recargarse (Vite en dev, una recuperación) y el frontend nunca decide por su cuenta que es el arranque.
-  **En desarrollo** (`debug_assertions`) no se despliega al arrancar, porque cada recompilación de
-  Rust reinicia el proceso y la isla se abriría fijada sola: `take_launch_open` devuelve false salvo
-  con la variable de entorno `GLUP_LAUNCH_OPEN=1`, para probarlo a propósito. En release no cambia.
+- **Siempre arranca recogida**, con Windows o abierta a mano: nadie la despliega ni la fija al arrancar.
+  Solo la bienvenida de la primera vez se abre sola.
+- **Inicio con Windows** (opción en Ajustes › General y casilla en la bandeja, siempre con el estado real
+  del sistema): Windows la abre con `--autostart`. La entrada de Windows la lleva
+  `services/startup.rs` (skill `tauri-rust`).
 - **Instancia única:** solo despliega cuando de verdad se intenta abrir otro Glup, y no si ese segundo
   arranque trae `--autostart`.
 - **Bienvenida, solo la primera vez** (sin `settings.json` previo y sin `--autostart`; lo decide
