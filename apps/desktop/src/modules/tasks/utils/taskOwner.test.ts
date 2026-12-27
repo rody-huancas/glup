@@ -14,6 +14,7 @@ const task = (id: string, owner: Task['owner'], status: Task['status'], createdA
   progress   : null,
   result     : null,
   cancelling : false,
+  grows      : false,
   finishedAt : null,
   createdAt,
 });

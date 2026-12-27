@@ -18,6 +18,8 @@ export interface Task {
   progress   : ActionProgress | null;
   result     : ActionResult | null;
   cancelling : boolean;
+  // Files dropped while it waits or runs can join it (see findGrowingTask).
+  grows      : boolean;
   // The screen that shows its progress and result.
   owner      : PageId;
   finishedAt : number | null;

@@ -2,6 +2,7 @@ import { listen } from '@tauri-apps/api/event';
 import { ACTIONS } from '@/modules/actions/constants/actions';
 import type { ActionProgress } from '@/modules/actions/interfaces/actionReport';
 import type { ActionResult } from '@/modules/actions/interfaces/actionResult';
+import type { FileInfo } from '@/modules/actions/interfaces/fileInfo';
 import { cancelAction } from '@/modules/actions/services/runAction';
 import { failedResult, summarizeReport } from '@/modules/actions/utils/result';
 import { TASK_TEXTS } from '@/modules/tasks/constants/tasks';
@@ -11,7 +12,7 @@ import type { TaskReveal } from '@/modules/tasks/interfaces/taskReveal';
 import type { TaskSpec } from '@/modules/tasks/interfaces/taskSpec';
 import { ownerOfAction } from '@/modules/tasks/utils/taskOwner';
 import { summaryToResult, toTaskResult } from '@/modules/tasks/utils/taskResult';
-import { dismissTask, getActiveTasks } from '@/modules/tasks/services/tasks';
+import { addTaskFiles, dismissTask, getActiveTasks } from '@/modules/tasks/services/tasks';
 import { ACTION_PROGRESS_EVENT, TASK_FINISHED_EVENT } from '@/shared/constants/events';
 
 // Module-level store, independent of React and of the island: tasks keep running and their results
@@ -21,6 +22,8 @@ let started        = false;
 const listeners    = new Set<() => void>();
 const specs        = new Map<string, TaskSpec>();
 const cancelled    = new Set<string>();
+// The files that joined each task while it waited or ran.
+const joined       = new Map<string, FileInfo[]>();
 // Tasks that finished with the island collapsed, until the next opening.
 let reveals: TaskReveal[] = [];
 
@@ -43,6 +46,7 @@ const finish = (id: string, result: ActionResult) => {
   update(id, { status: 'done', result, progress: null, cancelling: false, finishedAt: Date.now() });
   specs.delete(id);
   cancelled.delete(id);
+  joined.delete(id);
   pump();
 };
 
@@ -95,6 +99,7 @@ const restore = async () => {
       progress   : record.progress,
       result     : record.finished ? resultOf(record) : null,
       cancelling : false,
+      grows      : false,
       owner      : ownerOfAction(record.actionId),
       finishedAt : record.finished ? Date.now() : null,
       createdAt  : Date.now(),
@@ -133,11 +138,27 @@ export const enqueueTask = (spec: TaskSpec): string => {
   specs.set(id, spec);
   setTasks([
     ...tasks,
-    { id, title: spec.title, actionId: spec.actionId ?? null, type: spec.type, fileCount: spec.fileCount, status: 'queued', progress: null, result: null, cancelling: false, owner: spec.owner, finishedAt: null, createdAt: Date.now() },
+    { id, title: spec.title, actionId: spec.actionId ?? null, type: spec.type, fileCount: spec.fileCount, status: 'queued', progress: null, result: null, cancelling: false, grows: spec.titleWith !== undefined, owner: spec.owner, finishedAt: null, createdAt: Date.now() },
   ]);
 
   pump();
   return id;
+};
+
+// Files dropped while the task waits or runs go at the end of its batch. False when it was already
+// finishing (Rust says so, in the same step as it looks for more): they need a batch of their own.
+export const joinTask = async (id: string, files: FileInfo[]): Promise<boolean> => {
+  const titleWith = specs.get(id)?.titleWith;
+  if (!titleWith) return false;
+
+  const accepted = await addTaskFiles(id, files.map((file) => file.path)).catch(() => false);
+  const task     = find(id);
+  if (!accepted || !task || task.status === 'done') return false;
+
+  const added = [...(joined.get(id) ?? []), ...files];
+  joined.set(id, added);
+  update(id, { title: titleWith(added), fileCount: task.fileCount + files.length });
+  return true;
 };
 
 // A queued task just leaves the line; a running one stops between files.
@@ -147,7 +168,9 @@ export const cancelTask = (id: string) => {
 
   if (task.status === 'queued') {
     specs.delete(id);
+    joined.delete(id);
     setTasks(tasks.filter((item) => item.id !== id));
+    void dismissTask(id).catch(() => undefined);
     return;
   }
 
