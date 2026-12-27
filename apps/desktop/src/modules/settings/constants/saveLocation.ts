@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: SettingsView = {
   islandDock            : null,
   islandRest            : 'pill',
   islandBubble          : null,
+  islandOpen            : 'hover',
   revealDelay           : null,
   hiddenIntroSeen       : false,
   islandShortcut        : null,
