@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { dockRegion } from '@/modules/dock/utils/dockLayout';
-import { IslandBubbleButton } from '@/modules/island/components/IslandBubbleButton';
 import { IslandBubbleRing } from '@/modules/island/components/IslandBubbleRing';
 import { IslandBubbleShadow } from '@/modules/island/components/IslandBubbleShadow';
 import { IslandContent } from '@/modules/island/components/IslandContent';
 import { IslandMascotFlyer } from '@/modules/island/components/IslandMascotFlyer';
 import { IslandNoticeView } from '@/modules/island/components/IslandNoticeView';
+import { IslandOpenButton } from '@/modules/island/components/IslandOpenButton';
 import { IslandPillAnchor } from '@/modules/island/components/IslandPillAnchor';
 import { IslandPillDot } from '@/modules/island/components/IslandPillDot';
 import { IslandPillProgress } from '@/modules/island/components/IslandPillProgress';
@@ -58,6 +58,8 @@ export const Island = () => {
         <IslandContent contentRef={elements.content} placement={placement} interactive={expanded}>
           <MainPanel panel={panel} controls={island.controls} avatarAnchorRef={elements.avatarAnchor} />
         </IslandContent>
+        {/* Under the notice, so its «Ver» is still reached. */}
+        {bubble && island.state === 'collapsed' && <IslandOpenButton placement={placement} onOpen={island.onMascotClick} />}
         <IslandPillAnchor anchorRef={elements.pillAnchor} placement={placement} />
         <IslandNoticeView anchorRef={elements.noticeAnchor} textRef={elements.noticeText} notice={island.notice} placement={placement} onView={island.onNoticeView} onViewPage={island.onNoticePage} />
         <IslandPillProgress visible={island.progress.visible && !bubble} fraction={island.progress.fraction} placement={placement} />
@@ -72,7 +74,6 @@ export const Island = () => {
             peek
           />
         </IslandMascotFlyer>
-        {bubble && island.state === 'collapsed' && <IslandBubbleButton placement={placement} onOpen={island.onMascotClick} />}
       </div>
       {bubble && <IslandBubbleRing visible={island.progress.visible} fraction={island.progress.fraction} placement={placement} />}
     </div>
