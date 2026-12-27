@@ -6,7 +6,7 @@ use tauri_plugin_autostart::MacosLauncher;
 
 use services::{
     actions::ActionControl, background::session::BackgroundSession, cleanup::CleanupState, history::HistoryStore, island_window::{IslandArea, IslandFrame}, pdf::save_images::PageImageSessions,
-    clipboard::ClipboardState, screen_text::ScreenTextState, settings::SettingsStore, shortcuts::ShortcutStatus, startup::{LaunchOpen, TrayAutostart, AUTOSTART_ARG}, tasks::TaskRegistry, updates::UpdateState,
+    clipboard::ClipboardState, screen_text::ScreenTextState, settings::SettingsStore, shortcuts::ShortcutStatus, startup::{TrayAutostart, AUTOSTART_ARG}, tasks::TaskRegistry, updates::UpdateState,
     visibility::Visibility,
 };
 
@@ -80,7 +80,6 @@ pub fn run() {
         .manage(ClipboardState::default())
         .manage(services::id_photo::IdPhotoSessions::default())
         .manage(std::sync::Arc::new(services::transcribe::engine::TranscribeSession::default()))
-        .manage(LaunchOpen::new(services::startup::launch_open_pending()))
         .invoke_handler(tauri::generate_handler![
             commands::cursor::get_cursor_position,
             commands::files::get_files_info,
@@ -228,7 +227,6 @@ pub fn run() {
             commands::transcribe::save_subtitles,
             commands::transcribe::get_transcribe_engine,
             commands::startup::get_launch_info,
-            commands::startup::take_launch_open,
             commands::startup::get_autostart,
             commands::startup::set_autostart,
             commands::history::get_history,

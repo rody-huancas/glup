@@ -1,7 +1,4 @@
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Mutex,
-};
+use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{menu::CheckMenuItem, AppHandle, Emitter, Manager, Wry};
@@ -13,8 +10,6 @@ use crate::services::{dev_build, explorer, island_window};
 pub const AUTOSTART_ARG: &str           = "--autostart";
 pub const AUTOSTART_CHANGED_EVENT: &str = "autostart-changed";
 pub const AUTOSTART_ERROR: &str         = "No pude cambiar el inicio automático";
-// In development the open on launch is off (every Rust rebuild restarts the process); this turns it on.
-pub const LAUNCH_OPEN_VAR: &str         = "GLUP_LAUNCH_OPEN";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,43 +20,6 @@ pub struct LaunchInfo {
 // The tray's "Abrir al encender la computadora", kept in sync with Ajustes.
 #[derive(Default)]
 pub struct TrayAutostart(pub Mutex<Option<CheckMenuItem<Wry>>>);
-
-// Whether this process still owes the "opened by hand" expand. Decided once in Rust at start: the
-// webview can reload (Vite in dev, a WebView2 recovery) and must never take that for a new launch.
-pub struct LaunchOpen(AtomicBool);
-
-impl LaunchOpen {
-    pub fn new(pending: bool) -> Self {
-        LaunchOpen(AtomicBool::new(pending))
-    }
-
-    // True only the first time it is asked.
-    pub fn take(&self) -> bool {
-        self.0.swap(false, Ordering::SeqCst)
-    }
-}
-
-pub struct LaunchOpenParams {
-    // Started by Windows at startup, or by the Explorer with files (the panel decides whether to open).
-    pub autostart: bool,
-    // A development build (debug_assertions).
-    pub debug: bool,
-    // GLUP_LAUNCH_OPEN=1, to try the open on launch in development on purpose.
-    pub forced: bool,
-}
-
-// Opened by hand expands the island, except by Windows at startup and, in development, unless forced.
-pub fn opens_on_launch(params: LaunchOpenParams) -> bool {
-    !params.autostart && (!params.debug || params.forced)
-}
-
-pub fn launch_open_pending() -> bool {
-    opens_on_launch(LaunchOpenParams {
-        autostart : launch_info().autostart || explorer::parse_args(&std::env::args().collect::<Vec<_>>()).is_some(),
-        debug     : cfg!(debug_assertions),
-        forced    : std::env::var(LAUNCH_OPEN_VAR).is_ok_and(|value| value == "1"),
-    })
-}
 
 pub fn launched_by_autostart<I: IntoIterator<Item = String>>(args: I) -> bool {
     args.into_iter().any(|arg| arg == AUTOSTART_ARG)
@@ -118,26 +76,6 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn launch_open_is_taken_only_once() {
-        let launch = LaunchOpen::new(true);
-
-        assert!(launch.take());
-        assert!(!launch.take());
-        assert!(!LaunchOpen::new(false).take());
-    }
-
-    #[test]
-    fn opens_on_launch_only_by_hand_and_in_development_only_when_forced() {
-        let open = |autostart, debug, forced| opens_on_launch(LaunchOpenParams { autostart, debug, forced });
-
-        assert!(open(false, false, false));
-        assert!(!open(true, false, false));
-        assert!(!open(false, true, false));
-        assert!(open(false, true, true));
-        assert!(!open(true, true, true));
-    }
 
     #[test]
     fn recognizes_the_autostart_launch() {
