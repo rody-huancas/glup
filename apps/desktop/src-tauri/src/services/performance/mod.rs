@@ -54,7 +54,9 @@ pub struct Overview {
     pub disk_busy    : Option<f32>,
     pub disks        : Vec<DiskSpace>,
     pub battery      : Option<BatteryInfo>,
-    pub uptime       : u64,
+    pub on_seconds   : u64,
+    // Since the last full start.
+    pub restarted    : u64,
     pub apps         : Vec<AppGroup>,
 }
 
@@ -112,7 +114,8 @@ pub fn read(state: &PerformanceState) -> Overview {
         group.name = name_of(&mut sampler.names, group);
     }
 
-    Overview { cpu, memory_used, memory_total, disk_busy, disks: system::disks(), battery: system::battery(), uptime: system::uptime_seconds(), apps: top }
+    let clock = system::power_clock();
+    Overview { cpu, memory_used, memory_total, disk_busy, disks: system::disks(), battery: system::battery(), on_seconds: clock.on_seconds(), restarted: clock.restart_seconds(), apps: top }
 }
 
 // The processes of that app now (and whether it may be closed), read again: never from an old list.

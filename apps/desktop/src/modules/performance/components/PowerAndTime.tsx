@@ -9,7 +9,7 @@ interface PowerAndTimeProps {
 // The battery (only on a PC that has one) and the time since the last restart.
 export const PowerAndTime = ({ overview }: PowerAndTimeProps) => {
   const battery = overview.battery;
-  const restart = shouldRestart(overview.uptime);
+  const restart = shouldRestart(overview.restarted);
 
   return (
     <div className="flex flex-col gap-2 rounded-[14px] border border-line bg-raised p-3 text-[12px]">
@@ -22,7 +22,7 @@ export const PowerAndTime = ({ overview }: PowerAndTimeProps) => {
           <p className="text-muted">{batteryHealthPhrase(battery)}</p>
         </div>
       )}
-      <p className="text-text">{PERFORMANCE_TEXTS.uptime(uptimeText(overview.uptime))}</p>
+      <p className="text-text">{PERFORMANCE_TEXTS.uptime(uptimeText(overview.onSeconds))}</p>
       {restart && <p className="text-warn">{PERFORMANCE_TEXTS.restart}</p>}
     </div>
   );
