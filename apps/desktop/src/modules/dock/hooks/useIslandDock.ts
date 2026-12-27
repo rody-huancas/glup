@@ -4,6 +4,7 @@ import type { BubbleSpot } from '@/modules/dock/interfaces/bubbleSpot';
 import type { DragUpdate } from '@/modules/dock/interfaces/dragUpdate';
 import type { IslandDock } from '@/modules/dock/interfaces/islandDock';
 import type { IslandScreen } from '@/modules/dock/interfaces/islandScreen';
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import type { IslandRest } from '@/modules/dock/types/islandRest';
 import { beginIslandDrag, getIslandScreens, setIslandBubble, setIslandDock, setIslandFrame } from '@/modules/dock/services/dock';
 import { bubbleOnDesktop, dragBubble, placeBubble, resolveBubble, sameSpot } from '@/modules/dock/utils/bubble';
@@ -33,6 +34,7 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
   const [savedSpot, setSavedSpot]     = useState<BubbleSpot | null>(null);
   const [spotPreview, setSpotPreview] = useState<BubbleSpot | null>(null);
   const [rest, setRest]               = useState<IslandRest>('pill');
+  const [opens, setOpens]             = useState<IslandOpen>('hover');
   const [delay, setDelay]             = useState<number | null>(null);
   const previewRef                    = useRef<IslandDock | null>(null);
   const spotRef                       = useRef<BubbleSpot | null>(null);
@@ -59,6 +61,7 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
         setSaved((current) => keepDock(current, view.islandDock));
         setSavedSpot((current) => keepSpot(current, view.islandBubble));
         setRest(view.islandRest);
+        setOpens(view.islandOpen);
         setDelay(view.revealDelay);
         restRef.current = view.islandRest;
       })
@@ -168,5 +171,5 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
     void beginIslandDrag().catch(() => onMoving(false));
   }, [onMoving, loadScreens]);
 
-  return { placement, dragging: preview !== null || spotPreview !== null, beginDrag, reveal: revealDelay(delay) };
+  return { placement, rest, opens, dragging: preview !== null || spotPreview !== null, beginDrag, reveal: revealDelay(delay) };
 };

@@ -16,7 +16,7 @@ import type { IslandNotice } from '@/modules/island/interfaces/islandNotice';
 import type { HoldReason } from '@/modules/island/types/holdReason';
 import { createIslandElements } from '@/modules/island/utils/elements';
 import { logBubble, logNav, logPosition } from '@/modules/island/utils/islandLog';
-import { closesOnLeave, closesOnOutside, cursorHolds, hoverEnabled, toIslandState } from '@/modules/island/utils/islandMachine';
+import { closesOnLeave, closesOnOutside, cursorHolds, hoverEnabled, opensByClick, toIslandState } from '@/modules/island/utils/islandMachine';
 import { askedToOpen } from '@/modules/island/utils/responsiveness';
 import { useMainWindow } from '@/modules/main-window/hooks/useMainWindow';
 import type { PanelControlsProps } from '@/modules/main-window/interfaces/mainPanel';
@@ -76,12 +76,14 @@ export const useIsland = () => {
     relayout();
   }, [dock.placement, relayout, send]);
 
+  useEffect(() => send({ type: 'opens', opens: dock.opens }), [dock.opens, send]);
+
   const hidden = machine.rest === 'hidden';
   const bubble = machine.rest === 'bubble';
 
   useBubbleLog(bubble);
 
-  const expandOnHover   = useCallback(() => send({ type: 'expand', pin: false }), [send]);
+  const openLoose       = useCallback(() => send({ type: 'expand', pin: false }), [send]);
   const openPinned      = useCallback(() => send({ type: 'expand', pin: true }), [send]);
   const openByClick     = useCallback(() => send({ type: 'expand', pin: false, click: true }), [send]);
   const collapseNow     = useCallback(() => send({ type: 'collapse', farewell: true }), [send]);
@@ -166,14 +168,15 @@ export const useIsland = () => {
     if (panel.welcome.visible) send({ type: 'expand', pin: false });
   }, [panel.welcome.visible, send]);
 
-  // The bubble opens with a click and does not close when the cursor leaves (see hoverOpens).
+  // The bubble opens with a click and does not close when the cursor leaves (see hoverOpens); the pill
+  // chosen to open with a click does close.
   useIslandAutoToggle({
     state,
     inside   : cursorHolds(machine),
     dragging,
     blocked  : !closesOnLeave(machine),
     reveal   : hidden ? dock.reveal : null,
-    expand   : expandOnHover,
+    expand   : openLoose,
     collapse : collapseOnLeave,
   });
 
@@ -400,15 +403,18 @@ export const useIsland = () => {
 
   // A click that ends a drag never opens it. Open, a click on Glup closes the bubble (Glup is the bubble).
   const consumeClick  = drag.consumeClick;
+  const byClick       = opensByClick(machine);
   const onMascotClick = useCallback(() => {
     if (bubble) logBubble(`clic en la burbuja (${machine.phase}, arrastrando=${machine.moving})`);
     if (consumeClick()) return;
     if (state === 'collapsed') {
       askedAt.current ??= Date.now();
-      openPinned();
+      // Opened by its click, with the cursor on it: it closes when the cursor leaves, as always.
+      if (byClick && machine.inside) openLoose();
+      else openPinned();
     }
     else if (bubble && machine.phase === 'expanded') collapseNow();
-  }, [state, bubble, machine.phase, machine.moving, openPinned, collapseNow, consumeClick]);
+  }, [state, bubble, byClick, machine.phase, machine.moving, machine.inside, openPinned, openLoose, collapseNow, consumeClick]);
 
   const controls = useMemo<PanelControlsProps>(
     () => ({ pinned: machine.pinned, onTogglePin: togglePin, onCollapse: collapseNow }),
@@ -426,6 +432,8 @@ export const useIsland = () => {
     placement          : dock.placement,
     dragging           : dock.dragging,
     pendingSelection   : state === 'collapsed' && pending,
+    // The whole closed island is a button: the bubble, or the pill that opens with a click.
+    clickable          : state === 'collapsed' && (bubble || byClick),
     onMascotClick,
     onPanelPointerDown,
     onDragPointerDown  : drag.onPointerDown,

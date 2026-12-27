@@ -59,7 +59,7 @@ export const Island = () => {
           <MainPanel panel={panel} controls={island.controls} avatarAnchorRef={elements.avatarAnchor} />
         </IslandContent>
         {/* Under the notice, so its «Ver» is still reached. */}
-        {bubble && island.state === 'collapsed' && <IslandOpenButton placement={placement} onOpen={island.onMascotClick} />}
+        {island.clickable && <IslandOpenButton placement={placement} onOpen={island.onMascotClick} />}
         <IslandPillAnchor anchorRef={elements.pillAnchor} placement={placement} />
         <IslandNoticeView anchorRef={elements.noticeAnchor} textRef={elements.noticeText} notice={island.notice} placement={placement} onView={island.onNoticeView} onViewPage={island.onNoticePage} />
         <IslandPillProgress visible={island.progress.visible && !bubble} fraction={island.progress.fraction} placement={placement} />
