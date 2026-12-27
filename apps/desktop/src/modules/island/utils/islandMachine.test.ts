@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IslandEvent, IslandMachine } from '@/modules/island/interfaces/islandMachine';
 import { getIslandArea } from '@/modules/island/utils/islandArea';
 import { getToggleDelay } from '@/modules/island/utils/collapseDelay';
-import { areaKindFor, checkInvariants, closesOnLeave, cursorHolds, hoverEnabled, hoverOpens, INITIAL_MACHINE, isHeldOpen, islandReducer, toIslandState } from '@/modules/island/utils/islandMachine';
+import { areaKindFor, checkInvariants, closesOnLeave, cursorHolds, hoverEnabled, hoverOpens, INITIAL_MACHINE, isHeldOpen, islandReducer, opensByClick, toIslandState } from '@/modules/island/utils/islandMachine';
 
 const NOTICE = { message: 'Listo · contrato.pdf', tone: 'success' as const };
 
@@ -330,6 +330,21 @@ describe('opening and closing with the cursor', () => {
 
   it('open, it stays while the cursor is on it and closes a moment after it leaves', () => {
     const open = run(OPEN);
+    expect(delayOf(open)).toBeNull();
+    expect(delayOf(run([{ type: 'pointer', inside: false }], open))).toBe(300);
+  });
+});
+
+describe('opening only with a click', () => {
+  const CLICK: IslandEvent = { type: 'opens', opens: 'click' };
+
+  it('visible: the cursor only lights it up, the click opens it and leaving closes it', () => {
+    const over = run([CLICK, { type: 'pointer', inside: true }]);
+    expect(hoverEnabled(over)).toBe(true);
+    expect(opensByClick(over)).toBe(true);
+    expect(delayOf(over)).toBeNull();
+
+    const open = run([{ type: 'expand', pin: false }, { type: 'settled', phase: 'expanded' }], over);
     expect(delayOf(open)).toBeNull();
     expect(delayOf(run([{ type: 'pointer', inside: false }], open))).toBe(300);
   });

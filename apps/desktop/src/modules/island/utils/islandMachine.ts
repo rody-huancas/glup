@@ -16,6 +16,7 @@ export const INITIAL_MACHINE: IslandMachine = {
   capturing  : false,
   moving     : false,
   rest       : 'pill',
+  opens      : 'hover',
   notice     : null,
   resets     : 0,
   holds      : [],
@@ -79,6 +80,9 @@ const step = (machine: IslandMachine, event: IslandEvent): IslandMachine => {
     case 'rest':
       if (event.rest === machine.rest) return machine;
       return { ...machine, rest: event.rest, moving: false, notice: null, phase: phase === 'notice' ? 'collapsed' : phase };
+
+    case 'opens':
+      return { ...machine, opens: event.opens };
 
     // A click outside the window (it lost the focus): the open bubble closes, as it was opened with a
     // click. Not while the person is in the middle of something (a native dialog takes the focus too).
@@ -158,13 +162,16 @@ export const isSettledPhase = (phase: IslandPhase): boolean => phase === 'collap
 
 export const hoverEnabled = (machine: IslandMachine): boolean => machine.inside && !machine.locked && !machine.moving;
 
-// The still pill opens when the cursor rests on it; the bubble only
+// The still pill opens when the cursor rests on it, unless Ajustes says only with a click; the bubble only
 // reacts (it grows a little) and opens with a click, so dragging it never opens it.
 export const hoverOpens = (machine: IslandMachine): boolean =>
-  hoverEnabled(machine) && machine.rest !== 'bubble' && RESTING_PHASES.includes(machine.phase);
+  hoverEnabled(machine) && machine.opens === 'hover' && machine.rest !== 'bubble' && RESTING_PHASES.includes(machine.phase);
 
 // The cursor for the open and close timers: closed, only when resting there opens it; open, being on it.
 export const cursorHolds = (machine: IslandMachine): boolean => (OPEN_PHASES.includes(machine.phase) ? machine.inside : hoverOpens(machine));
+
+// A click anywhere on the closed island opens it (the bubble always does).
+export const opensByClick = (machine: IslandMachine): boolean => machine.opens === 'click' && machine.rest === 'pill';
 
 // Leaving the panel does not close it while pinned or while the person is in the middle of something.
 // Glup eating or working no longer counts: tasks go on in the background with the pill's progress.
@@ -206,5 +213,6 @@ export const describeEvent = (event: IslandEvent): string => {
   if (event.type === 'holds') return `holds(${event.holds.join(', ') || 'ninguno'})`;
   if (event.type === 'moving') return `moving(${event.on ? 'arrastrando' : 'soltada'})`;
   if (event.type === 'rest') return `rest(${REST_NAMES[event.rest]})`;
+  if (event.type === 'opens') return `opens(${event.opens === 'click' ? 'con clic' : 'con el cursor'})`;
   return event.type;
 };

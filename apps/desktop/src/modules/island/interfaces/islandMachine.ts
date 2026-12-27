@@ -1,3 +1,4 @@
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import type { IslandRest } from '@/modules/dock/types/islandRest';
 import type { IslandNotice } from '@/modules/island/interfaces/islandNotice';
 import type { HoldReason } from '@/modules/island/types/holdReason';
@@ -22,6 +23,8 @@ export interface IslandMachine {
   // edge, its shortcut or the tray bring the panel out) or the floating bubble. Collapsed is still its
   // resting phase in all three.
   rest       : IslandRest;
+  // What opens it: the cursor resting on it, or only a click.
+  opens      : IslandOpen;
   notice     : IslandNotice | null;
   // Bumped by every hard reset (tray, watchdog), so the view snaps back to a clean pill.
   resets     : number;
@@ -46,6 +49,7 @@ export type IslandEvent =
   | { type: 'capture'; on: boolean }
   | { type: 'moving'; on: boolean }
   | { type: 'rest'; rest: IslandRest }
+  | { type: 'opens'; opens: IslandOpen }
   | { type: 'outside' }
   | { type: 'reset' }
   | { type: 'holds'; holds: HoldReason[] };
