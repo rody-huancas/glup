@@ -94,7 +94,7 @@ export const handlers: Record<string, Handler> = {
   get_launch_info        : () => ({ autostart: true }),
   get_island_screens     : () => [{ id: 'demo', primary: true, scale: 1, bounds: { x: 0, y: 0, ...SCREEN }, work: { x: 0, y: 0, width: SCREEN.width, height: SCREEN.height - TASKBAR } }],
   set_island_frame       : ({ request }) => islandFrame.setFrame(request),
-  set_island_area        : ({ rect }) => islandFrame.setArea(rect),
+  set_island_area        : ({ request }) => islandFrame.setArea((request as { rect: unknown }).rect),
   get_files_info         : ({ paths }) => (paths as string[]).map((path) => files.find((file) => file.path === path) ?? files[0]),
   get_performance        : () => ({ cpu: 18, memoryUsed: 9.9 * GB, memoryTotal: 16 * GB, diskBusy: 4, disks: [{ letter: 'C:', free: 128 * GB, total: 476 * GB }], battery: null, onSeconds: 5 * 3600 + 1260, restarted: 2 * 86400, apps: [] }),
   get_island_status      : () => ({ visible: true, fullscreen: false, trayHidden: false, capturing: false, area: islandFrame.area() ?? { x: 0, y: 0, width: 0, height: 0 }, dragging: false }),

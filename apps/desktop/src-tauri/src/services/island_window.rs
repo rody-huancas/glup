@@ -91,11 +91,14 @@ pub struct FrameState {
     pub shape    : AreaShape,
 }
 
-// The area of the island: what the cursor tracker watches and, when clickable, the window's region.
+// The area of the island: the window's region (when clickable) and the zone the cursor tracker watches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AreaState {
     pub rect  : IslandRect,
     pub shape : AreaShape,
+    // Where the cursor counts as on the island: its size now, or the one it is going to while it moves
+    // (the region has to cover the whole animation, so it is bigger).
+    pub zone  : IslandRect,
 }
 
 pub struct IslandArea(Mutex<AreaState>);
@@ -107,7 +110,7 @@ pub struct IslandFrame(Mutex<Option<FrameState>>);
 
 impl Default for IslandArea {
     fn default() -> Self {
-        Self(Mutex::new(AreaState { rect: INITIAL_AREA, shape: PLAIN_AREA }))
+        Self(Mutex::new(AreaState { rect: INITIAL_AREA, shape: PLAIN_AREA, zone: INITIAL_AREA }))
     }
 }
 
@@ -193,9 +196,13 @@ pub fn center_top(window: &WebviewWindow) -> Result<()> {
 }
 
 // The window keeps its frame; only its visible and clickable area changes.
-pub fn set_area(window: &WebviewWindow, rect: IslandRect, shape: AreaShape) -> Result<()> {
-    let state = AreaState { rect, shape };
-    apply_area(window, state)?;
+pub fn set_area(window: &WebviewWindow, state: AreaState) -> Result<()> {
+    // Only its zone changed (it starts to close): setting the same region again would make it flicker.
+    let same = stored_state(window).is_some_and(|stored| stored.rect == state.rect && stored.shape == state.shape);
+    let held = same && matches!((applied_region(window), current_area(window)), (Some(applied), Some(wanted)) if regions_match(applied, wanted));
+    if !held {
+        apply_area(window, state)?;
+    }
 
     if let Ok(mut area) = window.state::<IslandArea>().0.lock() {
         *area = state;
@@ -209,7 +216,7 @@ pub fn current_area(window: &WebviewWindow) -> Option<AreaRect> {
     Some(area_rect(stored_area(window)?, scale))
 }
 
-// The area last asked for (what the cursor tracker watches).
+// The area last asked for.
 pub fn stored_area(window: &WebviewWindow) -> Option<IslandRect> {
     stored_state(window).map(|area| area.rect)
 }
@@ -242,7 +249,7 @@ pub fn recover(window: &WebviewWindow) {
     let _ = reapply_frame(window);
     let _ = window.set_always_on_top(true);
     let (pill, shape) = expected_frame(window).map_or((INITIAL_AREA, PLAIN_AREA), |frame| (frame.pill, frame.shape));
-    let _             = set_area(window, pill, shape);
+    let _             = set_area(window, AreaState { rect: pill, shape, zone: pill });
 }
 
 // The same region within a pixel (rounding of the scale factor).

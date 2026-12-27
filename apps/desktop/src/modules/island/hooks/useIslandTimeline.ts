@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { Flip } from 'gsap/Flip';
 import type { IslandPlacement } from '@/modules/dock/interfaces/islandPlacement';
 import type { DockArea } from '@/modules/dock/types/dockArea';
-import { dockRegion, regionShape } from '@/modules/dock/utils/dockLayout';
+import { dockRegion, dockZone, regionShape } from '@/modules/dock/utils/dockLayout';
 import { dockShape } from '@/modules/dock/utils/placement';
 import { NOTICE_MOTION, REDUCED_MOTION, RELAYOUT_FADE } from '@/modules/island/constants/islandTimeline';
 import { useIslandMascot } from '@/modules/island/hooks/useIslandMascot';
@@ -81,13 +81,14 @@ export const useIslandTimeline = ({ elements, mascotRef, placementRef }: UseIsla
     { scope: elements.panel },
   );
 
-  // Region changes run in order, so a late shrink can never land after a grow.
-  const setArea = useCallback((kind: DockArea): Promise<void> => {
+  // Region changes run in order, so a late shrink can never land after a grow. While it moves the region
+  // covers the animation, but the cursor only counts over what the island is going to be (zone).
+  const setArea = useCallback((kind: DockArea, zone: DockArea = kind): Promise<void> => {
     area.current = area.current
       .then(() => {
-        logIsland(`región → ${kind}`);
+        logIsland(`región → ${kind}${zone === kind ? '' : ` (cursor: ${zone})`}`);
         logNav(`set_island_area → ${kind}`);
-        return setIslandArea(dockRegion(placementRef.current, kind), regionShape(placementRef.current, kind));
+        return setIslandArea({ rect: dockRegion(placementRef.current, kind), zone: dockZone(placementRef.current, zone), shape: regionShape(placementRef.current, kind) });
       })
       .catch(() => undefined);
     return area.current;
