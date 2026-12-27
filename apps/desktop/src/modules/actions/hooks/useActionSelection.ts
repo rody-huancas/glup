@@ -301,7 +301,7 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
     if (actionId === 'extract-text') {
       const files       = selection.files;
       const destination = destinationRef.current;
-      return enqueue('extract-text', ({ onProgress, isCancelled }) => extractText({ files, destination, onProgress, isCancelled }));
+      return enqueue('extract-text', ({ taskId, onProgress, isCancelled }) => extractText({ files, destination, taskId, onProgress, isCancelled }));
     }
 
     // So does the organizing screen.
