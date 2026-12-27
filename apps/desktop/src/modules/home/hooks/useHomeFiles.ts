@@ -6,6 +6,7 @@ import { pickFiles as openFileDialog } from '@/modules/actions/services/fileDial
 import type { ActionId } from '@/modules/actions/types/actionId';
 import type { ActionsPhase } from '@/modules/actions/types/actionsPhase';
 import type { DialogFileType } from '@/modules/actions/types/fileType';
+import { naturalOrder } from '@/modules/actions/utils/naturalOrder';
 import { useChewing } from '@/modules/home/hooks/useChewing';
 import { useDropZoneGestures } from '@/modules/home/hooks/useDropZoneGestures';
 import type { HomeFiles } from '@/modules/home/interfaces/homeFiles';
@@ -83,7 +84,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
     incomingRef.current();
     dropMascotRef.current?.setState(IDLE_STATE);
 
-    const { selection, notice: refusal } = await actions.load(paths).catch(() => ({ selection: null, notice: null }));
+    const { selection, notice: refusal } = await actions.load(naturalOrder(paths)).catch(() => ({ selection: null, notice: null }));
 
     // The actions show right away; Glup keeps eating in parallel.
     if (selection) {
