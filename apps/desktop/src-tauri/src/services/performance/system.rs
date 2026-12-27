@@ -223,7 +223,7 @@ pub use engine::*;
 
 #[cfg(not(windows))]
 mod engine {
-    use super::{BatteryInfo, CpuTimes, DiskSpace};
+    use super::{BatteryInfo, CpuTimes, DiskSpace, PowerClock};
 
     pub fn cpu_times() -> CpuTimes {
         CpuTimes::default()
