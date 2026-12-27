@@ -21,6 +21,13 @@ export const BUNDLE_ACTIONS: ActionId[] = ['convert', 'to-jpg', 'compress', 'rem
 // …or several files out of a single PDF.
 export const PAGE_BUNDLE_ACTIONS: ActionId[] = ['split-pages', 'to-images', 'extract-images'];
 
+// Files dropped while one of these runs go at the end of the same batch: one result per file (or one
+// text), the same options for all. The rest make one thing of all their files, or ask something of each.
+export const GROWING_ACTIONS: ActionId[] = ['convert', 'to-jpg', 'compress', 'remove-background', 'protect', 'watermark', 'page-numbers', 'extract-audio', 'photo-mark', 'upscale', 'extract-text', 'transcribe'];
+
+// The ones that take different kinds together (audios and videos, photos and PDFs).
+export const MIXED_KIND_ACTIONS: ActionId[] = ['extract-text', 'transcribe'];
+
 // Actions that only exist on some systems: "Sacar texto" uses the OCR that comes with Windows.
 export const PLATFORM_ACTIONS: Partial<Record<ActionId, () => boolean>> = {
   'extract-text': () => isWindows(),
