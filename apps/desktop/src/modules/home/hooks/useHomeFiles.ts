@@ -17,6 +17,7 @@ import type { MascotState } from '@/modules/mascot/types/mascotState';
 import type { TrimPurpose } from '@/modules/media/types/trimPurpose';
 import type { ImageScreen } from '@/modules/photo-tools/types/imageScreen';
 import { useSaveLocation } from '@/modules/settings/hooks/useSaveLocation';
+import { dismissResults } from '@/modules/tasks/store/taskStore';
 import type { ActionTool } from '@/modules/tools/interfaces/actionTool';
 import { useFileDrop } from '@/shared/hooks/useFileDrop';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -93,6 +94,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
 
     const { selection, notice: refusal, joined } = await actions.load({ paths: naturalOrder(paths), join }).catch(() => ({ selection: null, notice: null, joined: false }));
 
+    if (selection || joined) dismissResults('home');
     if (joined) return true;
 
     // The actions show right away; Glup keeps eating in parallel.

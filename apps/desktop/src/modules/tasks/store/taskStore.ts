@@ -10,6 +10,7 @@ import type { Task } from '@/modules/tasks/interfaces/task';
 import type { TaskRecord } from '@/modules/tasks/interfaces/taskRecord';
 import type { TaskReveal } from '@/modules/tasks/interfaces/taskReveal';
 import type { TaskSpec } from '@/modules/tasks/interfaces/taskSpec';
+import type { PageId } from '@/modules/main-window/types/pageId';
 import { ownerOfAction } from '@/modules/tasks/utils/taskOwner';
 import { summaryToResult, toTaskResult } from '@/modules/tasks/utils/taskResult';
 import { addTaskFiles, dismissTask, getActiveTasks } from '@/modules/tasks/services/tasks';
@@ -181,13 +182,17 @@ export const cancelTask = (id: string) => {
   }
 };
 
-// Closing a result (x or Volver) is the only way it goes away.
+// Closing a result (x or Volver), or new files on its screen, takes it away.
 export const dismissTaskResult = (id: string) => {
   if (find(id)?.status !== 'done') return;
 
   setTasks(tasks.filter((task) => task.id !== id));
   void dismissTask(id).catch(() => undefined);
 };
+
+// New files came: the results of that screen from before make room for them.
+export const dismissResults = (owner: PageId) =>
+  tasks.filter((task) => task.owner === owner && task.status === 'done').forEach((task) => dismissTaskResult(task.id));
 
 // The island finished a task while collapsed: remember its owner screen for the next opening.
 export const markForReveal = (id: string) => {

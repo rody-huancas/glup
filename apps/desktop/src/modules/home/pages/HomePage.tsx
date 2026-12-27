@@ -33,7 +33,7 @@ export const HomePage = ({ files, onNavigate }: PageProps) => {
         {!compact && <WeekCard entries={entries} now={now} onOpen={() => setDetail(true)} />}
       </div>
       {actionsOpen && <HomeActionsCard files={files} />}
-      {showTask && task && <TaskCard task={task} queued={getQueuedCount(tasks)} />}
+      {showTask && task && <TaskCard key={task.id} task={task} queued={getQueuedCount(tasks)} />}
       {!compact && <HomeDashboard files={files} entries={entries} now={now} onNavigate={onNavigate} />}
       {detail && !compact && <ActivityDetail entries={entries} now={now} onClose={() => setDetail(false)} />}
     </div>
