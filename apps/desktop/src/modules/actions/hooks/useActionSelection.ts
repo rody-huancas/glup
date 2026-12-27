@@ -40,7 +40,8 @@ import type { JpgQuality } from '@/modules/photos/types/jpgQuality';
 import { needsPhotoTool } from '@/modules/photos/utils/photos';
 import type { SaveDestination } from '@/modules/settings/interfaces/appSettings';
 import type { TaskSpec } from '@/modules/tasks/interfaces/taskSpec';
-import { enqueueTask } from '@/modules/tasks/store/taskStore';
+import { enqueueTask, getTasks, joinTask } from '@/modules/tasks/store/taskStore';
+import { findGrowingTask } from '@/modules/tasks/utils/growingTask';
 import { extractText } from '@/modules/text/services/extractText';
 import { TRANSCRIBE_TEXTS } from '@/modules/transcribe/constants/transcribe';
 import type { TranscribeOptions } from '@/modules/transcribe/interfaces/transcribeOptions';
@@ -70,6 +71,12 @@ interface UseActionSelectionParams {
   onReadQr    : (paths: string[]) => void;
   // And «Renombrar en lote», with every file.
   onRename    : (paths: string[]) => void;
+}
+
+interface LoadParams {
+  paths : string[];
+  // They may go at the end of the batch still running, when it does the same with them.
+  join  : boolean;
 }
 
 interface ExecuteParams {
@@ -132,6 +139,15 @@ const BACK_STEPS: Partial<Record<ActionsPhase, ActionsPhase>> = {
   numbering        : 'choosing',
 };
 
+// A photo this Windows cannot open yet has to ask for its download first, so it goes on its own.
+const joinRunning = async (selection: FileSelection): Promise<boolean> => {
+  const task = findGrowingTask({ tasks: getTasks(), selection });
+  if (!task) return false;
+
+  const asksFirst = await getHeifSupport().then((support) => needsPhotoTool(selection.files, support)).catch(() => false);
+  return asksFirst ? false : joinTask(task.id, selection.files);
+};
+
 // Choosing what to do with the dropped files. Running it is handed to the task store, which outlives the
 // panel: the selection is cleared right away and the task shows its progress and result on its own.
 export const useActionSelection = ({ onFinished, destination, bundle, onSign, onOrganize, onScan, onTrim, onSubtitles, onImages, onReadQr, onRename }: UseActionSelectionParams) => {
@@ -184,7 +200,7 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
   // The count and the skeleton show at once; the real selection replaces them when Rust answers.
   // A PDF with a password is refused with its own notice.
-  const load = useCallback(async (paths: string[]): Promise<LoadResult> => {
+  const load = useCallback(async ({ paths, join }: LoadParams): Promise<LoadResult> => {
     clearTimers();
 
     const ticket   = loadId.current + 1;
@@ -199,14 +215,17 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
     try {
       const files = await getFilesInfo(paths);
-      if (ticket !== loadId.current) return { selection: null, notice: null };
+      if (ticket !== loadId.current) return { selection: null, notice: null, joined: false };
 
       // One PDF with a password only offers "Quitar contraseña"; with other files it is refused.
-      if (files.length > 1 && files.some((file) => file.protected)) return { selection: null, notice: PDF_TEXTS.password };
+      if (files.length > 1 && files.some((file) => file.protected)) return { selection: null, notice: PDF_TEXTS.password, joined: false };
 
       const next = createSelection({ paths, files });
+      if (next && join && (await joinRunning(next))) return { selection: null, notice: null, joined: true };
+      if (ticket !== loadId.current) return { selection: null, notice: null, joined: false };
+
       setSelection(next);
-      return { selection: next, notice: null };
+      return { selection: next, notice: null, joined: false };
     } finally {
       window.clearTimeout(slowTimer);
 
