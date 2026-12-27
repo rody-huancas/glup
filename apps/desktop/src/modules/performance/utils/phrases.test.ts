@@ -6,6 +6,7 @@ import {
   memoryPercent,
   memoryPhrase,
   percentText,
+  restartedBefore,
   shouldRestart,
   spaceWarning,
   uptimeText,
@@ -48,6 +49,12 @@ describe('phrases', () => {
     expect(uptimeText(4 * 86400)).toBe('4 días');
     expect(shouldRestart(2 * 86400)).toBe(false);
     expect(shouldRestart(3 * 86400)).toBe(true);
+  });
+
+  it('tells the last full restart only when it was not the last time it was turned on', () => {
+    expect(restartedBefore(5 * 3600, 15 * 86400)).toBe(true);
+    expect(restartedBefore(5 * 3600, 5 * 3600)).toBe(false);
+    expect(restartedBefore(5 * 3600, 5 * 3600 + 40)).toBe(false);
   });
 
   it('tells the battery health when Windows gives it', () => {
