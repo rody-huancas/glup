@@ -10,9 +10,9 @@ use crate::services::{
 };
 
 pub const DEV_SHELL_VAR: &str = "GLUP_DEV_SHELL";
-const RUN_KEY: &str           = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const APPROVED_KEY: &str      = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const APP_NAME: &str          = "Glup";
+pub const RUN_KEY: &str       = r"Software\Microsoft\Windows\CurrentVersion\Run";
+pub const APPROVED_KEY: &str  = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+pub const APP_NAME: &str      = "Glup";
 const DEV_FOLDER: &str        = r"\target\debug\";
 
 // Glup may write its entries outside itself: always in a real install, in development only if asked.

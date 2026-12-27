@@ -9,7 +9,6 @@ import type { TranscribeLevel } from '@/modules/transcribe/types/transcribeLevel
 
 interface ResultParams {
   report      : TranscribeReport;
-  paths       : string[];
   destination : SaveDestination;
 }
 
@@ -46,7 +45,7 @@ export const toOptions = ({ level, language, other }: OptionsParams): Transcribe
 };
 
 // The text to read, copy or save (with its subtitles); or Glup confused when nobody spoke.
-export const toTranscribeResult = ({ report, paths, destination }: ResultParams): ActionResult => {
+export const toTranscribeResult = ({ report, destination }: ResultParams): ActionResult => {
   const base = { note: null, failedNames: [], openPath: null, revealPath: null, revealOpens: false };
 
   if (report.text.trim().length === 0) {
@@ -57,6 +56,6 @@ export const toTranscribeResult = ({ report, paths, destination }: ResultParams)
     ...base,
     tone    : 'success',
     message : TRANSCRIBE_TEXTS.done(durationLabel(report.seconds)),
-    text    : { text: report.text, paths, destination, entryId: report.entryId, subtitles: report.subtitles },
+    text    : { text: report.text, paths: report.paths, destination, entryId: report.entryId, subtitles: report.subtitles },
   };
 };

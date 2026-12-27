@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IslandEvent, IslandMachine } from '@/modules/island/interfaces/islandMachine';
 import { getIslandArea } from '@/modules/island/utils/islandArea';
 import { getToggleDelay } from '@/modules/island/utils/collapseDelay';
-import { areaKindFor, checkInvariants, closesOnLeave, hoverEnabled, hoverOpens, INITIAL_MACHINE, isHeldOpen, islandReducer, toIslandState } from '@/modules/island/utils/islandMachine';
+import { areaKindFor, checkInvariants, closesOnLeave, cursorHolds, hidesPeek, hoverEnabled, hoverOpens, hoverPeeks, INITIAL_MACHINE, isHeldOpen, islandReducer, opensByClick, toIslandState } from '@/modules/island/utils/islandMachine';
 
 const NOTICE = { message: 'Listo · contrato.pdf', tone: 'success' as const };
 
@@ -310,5 +310,82 @@ describe('island machine', () => {
       const area = getIslandArea(areaKindFor(phase as IslandMachine['phase']));
       return area.width >= pill.width && area.height >= pill.height;
     })).toBe(true);
+  });
+});
+
+// What the open and close timers would do now.
+const delayOf = (machine: IslandMachine): number | null =>
+  getToggleDelay({ state: toIslandState(machine.phase), inside: cursorHolds(machine), dragging: false, blocked: !closesOnLeave(machine) });
+
+describe('opening and closing with the cursor', () => {
+  it('while it closes the cursor does not open it; once closed it has to rest there again', () => {
+    const closing = run([...OPEN, { type: 'pointer', inside: false }, { type: 'collapse', farewell: false }, { type: 'pointer', inside: true }]);
+    expect(closing.phase).toBe('collapsing');
+    expect(delayOf(closing)).toBeNull();
+
+    const closed = run([{ type: 'settled', phase: 'collapsed' }], closing);
+    expect(delayOf(closed)).toBe(200);
+    expect(delayOf(run([{ type: 'pointer', inside: false }], closed))).toBeNull();
+  });
+
+  it('open, it stays while the cursor is on it and closes a moment after it leaves', () => {
+    const open = run(OPEN);
+    expect(delayOf(open)).toBeNull();
+    expect(delayOf(run([{ type: 'pointer', inside: false }], open))).toBe(300);
+  });
+});
+
+describe('opening only with a click', () => {
+  const CLICK: IslandEvent = { type: 'opens', opens: 'click' };
+
+  it('visible: the cursor only lights it up, the click opens it and leaving closes it', () => {
+    const over = run([CLICK, { type: 'pointer', inside: true }]);
+    expect(hoverEnabled(over)).toBe(true);
+    expect(opensByClick(over)).toBe(true);
+    expect(hoverPeeks(over)).toBe(false);
+    expect(delayOf(over)).toBeNull();
+
+    const open = run([{ type: 'expand', pin: false }, { type: 'settled', phase: 'expanded' }], over);
+    expect(delayOf(open)).toBeNull();
+    expect(delayOf(run([{ type: 'pointer', inside: false }], open))).toBe(300);
+  });
+
+  it('hidden: the edge only brings the pill out, and it hides when the cursor leaves', () => {
+    const edge = run([CLICK, { type: 'rest', rest: 'hidden' }, { type: 'pointer', inside: true }]);
+    expect(delayOf(edge)).toBeNull();
+    expect(hoverPeeks(edge)).toBe(true);
+    expect(opensByClick(edge)).toBe(false);
+
+    const out = run([{ type: 'peek', on: true }], edge);
+    expect(out.phase).toBe('collapsed');
+    expect(opensByClick(out)).toBe(true);
+    expect(hoverPeeks(out)).toBe(false);
+    expect(delayOf(out)).toBeNull();
+
+    const left = run([{ type: 'pointer', inside: false }], out);
+    expect(hidesPeek(left)).toBe(true);
+    expect(run([{ type: 'peek', on: false }], left).peeking).toBe(false);
+  });
+
+  it('hidden: opened from the pill it closes into it, and only then hides', () => {
+    const open = run([CLICK, { type: 'rest', rest: 'hidden' }, { type: 'pointer', inside: true }, { type: 'peek', on: true }, { type: 'expand', pin: false }, { type: 'settled', phase: 'expanded' }, { type: 'pointer', inside: false }]);
+    expect(open.peeking).toBe(true);
+    expect(run([{ type: 'peek', on: false }], open).peeking).toBe(true);
+    expect(hidesPeek(run([{ type: 'collapse', farewell: false }], open))).toBe(false);
+    expect(hidesPeek(run([{ type: 'collapse', farewell: false }, { type: 'settled', phase: 'collapsed' }], open))).toBe(true);
+  });
+
+  it('hidden and opened with the cursor, as always: no pill in between', () => {
+    const edge = run([{ type: 'rest', rest: 'hidden' }, { type: 'pointer', inside: true }]);
+    expect(hoverPeeks(edge)).toBe(false);
+    expect(hoverOpens(edge)).toBe(true);
+    expect(run([{ type: 'peek', on: true }], edge).peeking).toBe(false);
+  });
+
+  it('back to a visible island, to the cursor or hidden by the tray, nothing is left peeking', () => {
+    const out = run([CLICK, { type: 'rest', rest: 'hidden' }, { type: 'pointer', inside: true }, { type: 'peek', on: true }]);
+    expect(run([{ type: 'rest', rest: 'pill' }], out).peeking).toBe(false);
+    expect(run([{ type: 'opens', opens: 'hover' }], out).peeking).toBe(false);
+    expect(run([{ type: 'tray', hidden: true }], out).peeking).toBe(false);
   });
 });

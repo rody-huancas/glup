@@ -46,3 +46,6 @@ export const REDUCED_MOTION = {
 
 // The open panel moved to a new place (Ajustes › Posición): it fades in there, in seconds.
 export const RELAYOUT_FADE = { duration: 0.22, ease: 'power2.out' };
+
+// Hidden and opened with a click, the pill that peeks out at the edge comes and goes like this, in seconds.
+export const PEEK_FADE = { duration: 0.16, ease: 'power1.out' };

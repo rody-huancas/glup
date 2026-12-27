@@ -31,6 +31,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   { id: 'notifications', title: 'Notificaciones de Windows', keywords: 'avisos' },
   { id: 'position', title: 'Posición de Glup', keywords: 'borde esquina lugar isla mover' },
   { id: 'look', title: 'Cómo se muestra Glup', keywords: 'isla oculto burbuja atajo' },
+  { id: 'open', title: 'Abrir la isla con el cursor o con un clic', keywords: 'hover pasar mouse sola' },
   { id: 'border', title: 'Borde de la isla', keywords: 'apariencia contorno fondo oscuro' },
   { id: 'screen-text', title: 'Atajo de Copiar texto de la pantalla', keywords: 'teclado historial' },
   { id: 'clipboard', title: 'Portapapeles', keywords: 'copiar guardados limite programas' },

@@ -6,7 +6,7 @@ use tauri_plugin_autostart::MacosLauncher;
 
 use services::{
     actions::ActionControl, background::session::BackgroundSession, cleanup::CleanupState, history::HistoryStore, island_window::{IslandArea, IslandFrame}, pdf::save_images::PageImageSessions,
-    clipboard::ClipboardState, screen_text::ScreenTextState, settings::SettingsStore, shortcuts::ShortcutStatus, startup::{LaunchOpen, TrayAutostart, AUTOSTART_ARG}, tasks::TaskRegistry, updates::UpdateState,
+    clipboard::ClipboardState, screen_text::ScreenTextState, settings::SettingsStore, shortcuts::ShortcutStatus, startup::{TrayAutostart, AUTOSTART_ARG}, tasks::TaskRegistry, updates::UpdateState,
     visibility::Visibility,
 };
 
@@ -52,6 +52,7 @@ pub fn run() {
         .manage(ActionControl::default())
         .manage(PageImageSessions::default())
         .manage(TaskRegistry::default())
+        .manage(services::task_files::TaskFiles::default())
         .manage(CleanupState::default())
         .manage(services::folder_sort::FolderSortState::default())
         .manage(services::scan::ScanState::default())
@@ -79,7 +80,6 @@ pub fn run() {
         .manage(ClipboardState::default())
         .manage(services::id_photo::IdPhotoSessions::default())
         .manage(std::sync::Arc::new(services::transcribe::engine::TranscribeSession::default()))
-        .manage(LaunchOpen::new(services::startup::launch_open_pending()))
         .invoke_handler(tauri::generate_handler![
             commands::cursor::get_cursor_position,
             commands::files::get_files_info,
@@ -88,6 +88,8 @@ pub fn run() {
             commands::links::open_issues,
             commands::actions::run_action,
             commands::actions::cancel_action,
+            commands::actions::add_task_files,
+            commands::actions::take_task_files,
             commands::actions::begin_page_images,
             commands::actions::save_page_image,
             commands::actions::finish_page_images,
@@ -225,7 +227,6 @@ pub fn run() {
             commands::transcribe::save_subtitles,
             commands::transcribe::get_transcribe_engine,
             commands::startup::get_launch_info,
-            commands::startup::take_launch_open,
             commands::startup::get_autostart,
             commands::startup::set_autostart,
             commands::history::get_history,
@@ -253,8 +254,10 @@ pub fn run() {
 
             services::island_window::center_top(&window)?;
             services::island_window::remember_frame(&window);
-            services::island_window::set_area(&window, services::island_window::INITIAL_AREA, services::island_window::PLAIN_AREA)?;
+            services::island_window::set_area(&window, services::island_window::AreaState { rect: services::island_window::INITIAL_AREA, shape: services::island_window::PLAIN_AREA, zone: services::island_window::INITIAL_AREA })?;
             services::visibility::apply(app.handle());
+            // Before the tray, whose checkbox shows whether Windows opens it.
+            services::startup::fix_entry(app.handle());
             services::tray::create(app.handle())?;
             services::cursor_tracker::spawn(app.handle().clone());
             services::fullscreen_watcher::spawn(app.handle().clone());

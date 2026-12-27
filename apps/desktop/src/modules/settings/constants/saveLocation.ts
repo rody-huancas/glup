@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: SettingsView = {
   islandDock            : null,
   islandRest            : 'pill',
   islandBubble          : null,
+  islandOpen            : 'hover',
   revealDelay           : null,
   hiddenIntroSeen       : false,
   islandShortcut        : null,
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: SettingsView = {
   dismissedTips         : [],
   explorerMenuOff       : false,
   sendToOff             : false,
+  autostart             : null,
   userName              : null,
   folderMissing         : false,
 };

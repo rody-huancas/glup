@@ -66,6 +66,13 @@ mismo: suelta, Glup come, elige, Glup trabaja, resultado.
 
 ## Reglas de las acciones
 
+- **Orden.** Lo que se suelta junto va en orden natural de nombre (`naturalOrder`: audio 2 antes que
+  audio 10) y entre tandas en el orden en que llegó. Los resultados y «Copiar todo» respetan siempre ese
+  orden, aunque se procesen en paralelo.
+- **Tanda nueva.** Con la anterior terminada, soltar archivos nuevos quita solo sus resultados de la vista
+  (los archivos hechos se quedan donde están). Con la anterior trabajando, los que sirvan para la misma
+  acción se suman al final (`GROWING_ACTIONS` en TypeScript y en Rust, `joinTask`). Las que hacen un solo
+  resultado con todos (unir, ZIP, a PDF) no crecen: los archivos nuevos empiezan su propia selección.
 - **El original nunca se toca.** Siempre un archivo nuevo, en el destino elegido.
 - **Nada sale de la computadora.** Ninguna acción usa servicios en línea.
 - **Formatos y casos raros**: un archivo protegido con contraseña, roto o en un formato que no se
@@ -249,7 +256,7 @@ mismo: suelta, Glup come, elige, Glup trabaja, resultado.
 | Imágenes, PDFs o ambos | Sacar texto (solo Windows: el OCR que trae el sistema; el resultado se lee en el panel, se copia o se guarda como .txt) |
 | Cualquier mezcla (2+) | Juntar en ZIP |
 | Sin archivos (Habilidades y su atajo) | Portapapeles (solo Windows, apagado hasta que se activa: recuerda textos e imágenes copiados, cifrados en la PC, para buscarlos y copiarlos de nuevo; no es una acción sobre archivos) |
-| Sin archivos (Habilidades › Tu PC) | Rendimiento (solo lectura y cosas reversibles: uso de procesador, memoria y disco con frases, espacio de cada disco con enlace a Limpieza, batería y su salud, tiempo encendida; las 5 apps que más usan, agrupadas por app, con «Cerrar» que pide confirmación y solo después ofrece forzar, nunca Windows ni Glup; «Al encender la PC» con interruptores sobre StartupApproved, como el Administrador de tareas. Lee cada 2 s solo con el panel abierto. Nada de «liberar RAM», limpiar el registro ni «acelerar») |
+| Sin archivos (Habilidades › Tu PC) | Rendimiento (solo lectura y cosas reversibles: uso de procesador, memoria y disco con frases, espacio de cada disco con enlace a Limpieza, batería y su salud, tiempo encendida y, aparte, último reinicio completo; las 5 apps que más usan, agrupadas por app, con «Cerrar» que pide confirmación y solo después ofrece forzar, nunca Windows ni Glup; «Al encender la PC» con interruptores sobre StartupApproved, como el Administrador de tareas. Lee cada 2 s solo con el panel abierto. Nada de «liberar RAM», limpiar el registro ni «acelerar») |
 | Sin archivos (Habilidades › Tu PC) | Archivos repetidos (`services/duplicates`, `modules/duplicates`): busca en Descargas, Documentos, Imágenes, Escritorio y Videos (se quitan y se agregan carpetas; nunca Windows, programas, AppData ni la papelera). Tampoco entra en carpetas ocultas o con punto, ni en las de dependencias y compilación, ni en ninguna que sea un proyecto o un programa: la lista vive en `services/duplicates/skip.json` y el resumen dice cuántas saltó. Copias exactas por tamaño → inicio y final (64 KB) → blake3 completo, el mismo núcleo que usa Limpieza (`same.rs`); sin enlaces duros ni archivos solo en la nube (los cuenta). Desde 10 KB por defecto. «Fotos parecidas» opcional con un dHash propio, aparte y sin marcar. Preselección prudente (`preselect`): solo se marcan las copias claras, las que están en Descargas o tienen nombre de copia («(1)», «copia», «copy»). Si las copias están en carpetas tuyas distintas con nombres normales, el grupo queda en «Revisar» sin nada marcado. Nunca se quitan todas las copias de un grupo, y «Quitar X» pide confirmación con más de 50 archivos o más de 1 GB. Quitar va a la papelera en lotes, con `clean_files` de Limpieza |
 | Sin archivos (Habilidades › Tu PC) | Ordenar una carpeta (Descargas por defecto u otra elegida: sus archivos sueltos a subcarpetas por tipo — `services/folder_sort/categories.json` — o por año y mes; vista previa obligatoria, «Ordenar» como tarea con progreso y Cancelar, y «Deshacer» en el resultado, el aviso y el Historial. Ver abajo) |
 | Sin archivos (Habilidades, atajo o bandeja) | Copiar texto de la pantalla (solo Windows: se elige una zona sobre una imagen congelada y su texto va al portapapeles; no es una acción sobre archivos. El texto queda en el historial local para verlo y «Copiar de nuevo», salvo que se apague en Ajustes) |

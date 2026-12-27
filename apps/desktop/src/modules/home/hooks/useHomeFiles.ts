@@ -6,6 +6,7 @@ import { pickFiles as openFileDialog } from '@/modules/actions/services/fileDial
 import type { ActionId } from '@/modules/actions/types/actionId';
 import type { ActionsPhase } from '@/modules/actions/types/actionsPhase';
 import type { DialogFileType } from '@/modules/actions/types/fileType';
+import { naturalOrder } from '@/modules/actions/utils/naturalOrder';
 import { useChewing } from '@/modules/home/hooks/useChewing';
 import { useDropZoneGestures } from '@/modules/home/hooks/useDropZoneGestures';
 import type { HomeFiles } from '@/modules/home/interfaces/homeFiles';
@@ -16,6 +17,7 @@ import type { MascotState } from '@/modules/mascot/types/mascotState';
 import type { TrimPurpose } from '@/modules/media/types/trimPurpose';
 import type { ImageScreen } from '@/modules/photo-tools/types/imageScreen';
 import { useSaveLocation } from '@/modules/settings/hooks/useSaveLocation';
+import { dismissResults } from '@/modules/tasks/store/taskStore';
 import type { ActionTool } from '@/modules/tools/interfaces/actionTool';
 import { useFileDrop } from '@/shared/hooks/useFileDrop';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +25,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Steps with a list, a grid or a choice: the person is in the middle of them.
 // Not while downloading what "Quitar fondo" needs: that runs as a task and the island may collapse.
 const STEP_PHASES: ActionsPhase[] = ['formats', 'order', 'split', 'pages', 'image-format', 'reduce', 'learn-model', 'background', 'protect', 'unlock', 'watermark', 'numbering', 'video', 'extract-audio', 'id-format', 'id-preview', 'transcribe'];
+
+interface HandlePathsParams {
+  paths : string[];
+  // Dropped or chosen with no tool in mind: they may join the batch still running.
+  join  : boolean;
+}
 
 interface OpenWithParams {
   paths    : string[];
@@ -74,8 +82,9 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
     discardRef.current = close;
   }, [close]);
 
-  // Resolves true once the files are in (the actions show), false when Glup refused them.
-  const handlePaths = useCallback(async (paths: string[]): Promise<boolean> => {
+  // Resolves true once the files are in (the actions show, or they joined the batch still running), false
+  // when Glup refused them. The files of one drop go by name, and the results from before make room.
+  const handlePaths = useCallback(async ({ paths, join }: HandlePathsParams): Promise<boolean> => {
     console.log('Received paths:', paths);
 
     window.clearTimeout(noticeTimer.current);
@@ -83,7 +92,10 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
     incomingRef.current();
     dropMascotRef.current?.setState(IDLE_STATE);
 
-    const { selection, notice: refusal } = await actions.load(paths).catch(() => ({ selection: null, notice: null }));
+    const { selection, notice: refusal, joined } = await actions.load({ paths: naturalOrder(paths), join }).catch(() => ({ selection: null, notice: null, joined: false }));
+
+    if (selection || joined) dismissResults('home');
+    if (joined) return true;
 
     // The actions show right away; Glup keeps eating in parallel.
     if (selection) {
@@ -108,7 +120,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
       onDrop  : (paths: string[]) => {
         setDragging(false);
         pendingAction.current = null;
-        void handlePaths(paths);
+        void handlePaths({ paths, join: true });
       },
     }),
     [handlePaths],
@@ -118,7 +130,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
 
   const pickFilesOf = useCallback((type: DialogFileType) => {
     void holdWhile(() => openFileDialog({ type, multiple: true })).then((paths) => {
-      if (paths.length > 0) void handlePaths(paths);
+      if (paths.length > 0) void handlePaths({ paths, join: true });
     });
   }, [handlePaths]);
 
@@ -131,7 +143,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
     if (paths.length === 0) return false;
 
     pendingAction.current = tool.actionId;
-    void handlePaths(paths);
+    void handlePaths({ paths, join: false });
     return true;
   }, [handlePaths]);
 
@@ -168,7 +180,7 @@ export const useHomeFiles = ({ commandAvatar, onFilesIncoming, onSign, onOrganiz
     }
     outsideDone.current   = resolve;
     pendingAction.current = actionId;
-    void handlePaths(paths).then((loaded) => {
+    void handlePaths({ paths, join: false }).then((loaded) => {
       if (!loaded || actionId === null) settleOutside(false);
     });
   }), [handlePaths, settleOutside, onRename]);

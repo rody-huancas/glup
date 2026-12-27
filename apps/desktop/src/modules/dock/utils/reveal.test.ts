@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REVEAL_DELAY } from '@/modules/dock/constants/dock';
 import type { DockEdge } from '@/modules/dock/types/dockEdge';
-import { dockRegion, isClickable, revealZone } from '@/modules/dock/utils/dockLayout';
+import { dockRegion, dockZone, isClickable, revealZone } from '@/modules/dock/utils/dockLayout';
 import { dockShape, placeIsland } from '@/modules/dock/utils/placement';
 import { competesWithTaskbar, revealDelay } from '@/modules/dock/utils/reveal';
 
@@ -43,6 +43,28 @@ describe('the reveal zone of a hidden Glup', () => {
     expect(dockShape(hidden, 'expanded').width).toBe(1040);
     expect(dockShape(place('top', 'pill'), 'collapsed').width).toBe(150);
     expect(dockShape(place('bottom', 'pill'), 'collapsed').width).toBe(148);
+  });
+});
+
+describe('where the cursor counts as on the island', () => {
+  it('is what is seen: the pill at rest, the panel open or opening', () => {
+    const pill = place('top', 'pill');
+    expect(dockZone(pill, 'collapsed')).toEqual({ x: 513, y: 0, width: 174, height: 38 });
+    expect(dockZone(pill, 'expanded')).toEqual(dockRegion(pill, 'expanded'));
+    // The region has the whole window for the overshoot; the cursor only the panel.
+    expect(dockRegion(pill, 'frame').width).toBe(1200);
+    expect(dockZone(pill, 'frame')).toEqual(dockZone(pill, 'expanded'));
+  });
+
+  it('hidden, the strip of its edge, never longer than the pill that comes out', () => {
+    for (const edge of ['top', 'bottom', 'left', 'right', 'top-left', 'bottom-right'] as const) {
+      const strip = dockZone(place(edge), 'collapsed');
+      const pill  = dockZone(place(edge, 'pill'), 'collapsed');
+      expect(strip.x).toBeGreaterThanOrEqual(pill.x);
+      expect(strip.y).toBeGreaterThanOrEqual(pill.y);
+      expect(strip.x + strip.width).toBeLessThanOrEqual(pill.x + pill.width);
+      expect(strip.y + strip.height).toBeLessThanOrEqual(pill.y + pill.height);
+    }
   });
 });
 

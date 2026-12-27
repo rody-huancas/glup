@@ -4,6 +4,7 @@ import type { IslandDock } from '@/modules/dock/interfaces/islandDock';
 import type { PillPose } from '@/modules/dock/interfaces/pillPose';
 import type { DockEdge } from '@/modules/dock/types/dockEdge';
 import type { DockKind } from '@/modules/dock/types/dockKind';
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import type { ShapeRole } from '@/modules/dock/types/shapeRole';
 import type { IslandShape } from '@/modules/island/interfaces/islandShape';
 
@@ -119,6 +120,9 @@ export const REVEAL_ZONE = { depth: 2, corner: 24 };
 // not to come out when the cursor just passes by.
 export const REVEAL_DELAYS = [150, 300, 500, 800];
 export const DEFAULT_REVEAL_DELAY = 300;
+
+// The options of "Abrir la isla", in order.
+export const ISLAND_OPENS: IslandOpen[] = ['hover', 'click'];
 
 // How often the screens are read again, to notice one unplugged or a new resolution (ms).
 export const DOCK_REFRESH = 2000;

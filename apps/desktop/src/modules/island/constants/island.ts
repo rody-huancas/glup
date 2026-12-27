@@ -28,9 +28,11 @@ export const ISLAND_COLORS: Record<VisibleIslandState, IslandColors> = {
 export const ISLAND_WATCHDOG_INTERVAL = 2000;
 
 export const ISLAND_TIMING = {
-  dwell            : 120,
+  // How long the cursor rests on the closed island before it opens: passing by does nothing.
+  dwell            : 200,
   dragDwell        : 0,
-  leaveDelay       : 350,
+  // And how long it is away before the panel closes (or a pill that was peeking hides again).
+  leaveDelay       : 300,
   // The open bubble waits this long after losing the focus before closing (a click outside).
   outsideDelay     : 150,
   // Reopening after this long goes to Inicio instead of the last section (ms).

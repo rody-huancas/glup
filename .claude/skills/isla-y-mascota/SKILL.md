@@ -71,9 +71,13 @@ visible y clicable** al estado actual, para que los clics alrededor lleguen a la
 - **No bloquea nada**: en reposo la región de la ventana queda **vacía** (`set_island_area` con
   `clickable: false`): ni clics ni arrastres de ventanas de abajo. Lo que la trae es Rust: el
   `cursor_tracker` vigila la **zona de aparición** (`revealZone`: una franja de 2 px contra el borde,
-  del largo de la pastilla, o un cuadrado de 24 px en la esquina, más su margen; `zone_hit`, con
+  del largo de la pastilla, o un cuadrado de 24 px en la esquina, más 8 px hacia adentro de la pantalla; `zone_hit`, con
   pruebas) y la isla se abre si el cursor se queda ahí el retraso de Ajustes (`reveal`, de 0,15 a
   0,8 s; `getToggleDelay`). Arrastrar un archivo al borde la abre igual y se suelta en el panel.
+- **Oculta y «Al hacer clic»** (ver «Abrir la isla»): el borde no abre el panel, **asoma** la pastilla
+  (`peeking`, evento `peek`, `useIslandPeek`), que se dibuja con el `placement` de la pastilla y sí es
+  clicable. Un clic la abre; si el cursor se va 300 ms, se desvanece y vuelve a quedar oculta. Abierta
+  desde ahí, se recoge en la pastilla y después se esconde.
 - También la abren su **atajo** («Abrir y cerrar Glup», Ctrl+Alt+Shift+G por defecto; abre y cierra,
   y toma el foco para Esc) y «Abrir Glup» de la bandeja. Se recoge como siempre: al salir el cursor,
   con Esc o con el atajo.
@@ -108,7 +112,7 @@ visible y clicable** al estado actual, para que los clics alrededor lleguen a la
   mover (menos de `DRAG_THRESHOLD` px) la abre; presionar y mover la arrastra, y mientras se arrastra
   nunca se abre. Al pasar el cursor solo se agranda un poco (la forma `hover`; con movimiento reducido,
   nada) y el cursor es la mano. La burbuja en reposo es un **botón** («Abrir Glup»,
-  `IslandBubbleButton`) que responde a Enter y Espacio con el foco.
+  `IslandOpenButton`) que responde a Enter y Espacio con el foco.
 - **Abierta, no se cierra al salir el cursor** (`closesOnLeave`): se cierra con un clic afuera (la
   ventana pierde el foco → evento `outside`, salvo que algo la retenga, como un diálogo nativo), con
   Esc, con el atajo o con un clic en Glup. Al abrirse toma el foco para eso.
@@ -156,9 +160,10 @@ solo traduce cada fase en animación, región y foco.
 
 | Situación | Qué pasa |
 | --- | --- |
-| Cursor sobre la pastilla 120 ms | Se infla y se despliega el panel |
+| Cursor quieto sobre la pastilla 200 ms | Se infla y se despliega el panel (con «Al hacer clic» solo se infla y se ilumina) |
+| Cursor sobre la pastilla mientras se recoge | Nada: los 200 ms cuentan desde que terminó de recogerse. Un clic o un archivo arrastrado sí la abren |
 | Archivo arrastrado hacia la pastilla | Se despliega al instante, zona de soltar en mint |
-| Cursor fuera del panel 350 ms | Se recoge, aunque haya una tarea en curso (la pastilla muestra su progreso) |
+| Cursor fuera del panel 300 ms | Se recoge, aunque haya una tarea en curso (la pastilla muestra su progreso) |
 | La persona está en medio de algo | No se recoge al salir el cursor: fijada, archivo arrastrándose encima, paso con lista o cuadrícula (ordenar, páginas, formato, nivel), pantalla de firma o un diálogo abierto (confirmación de Limpieza o de «Limpiar historial», crear firma, selector de archivos o carpetas, escuchar un atajo nuevo en Ajustes) |
 | Recoger o Esc | Se recoge con despedida de Glup |
 | Tarea termina con la isla recogida | Aviso ancho 4 s con el resultado |
@@ -187,18 +192,27 @@ solo traduce cada fase en animación, región y foco.
   lila y, al abrir, Inicio la muestra tal como estaba. Se descarta solo al cerrarla (x o «Volver»), al
   soltar otros archivos o a los 10 minutos con la isla recogida.
 
+### Abrir la isla
+
+- Ajustes › General › «Abrir la isla» (`islandOpen` en `settings.json`: `hover`, por defecto, o
+  `click`; en la máquina, `opens`). Con `click` el cursor solo la infla e ilumina; la pastilla entera es
+  un botón (`IslandOpenButton`, Enter y Espacio) y, abierta así, se recoge al salir el cursor como
+  siempre. La burbuja se abre siempre con un clic y no ofrece la opción. Un archivo arrastrado, el atajo
+  y la bandeja la abren igual en los dos modos.
+- **La región y la zona del cursor son dos cosas.** La región (`dockRegion`) cubre toda la animación; la
+  zona (`dockZone`, `zone` en `set_island_area`) es donde el cursor cuenta como «encima»: el tamaño que se
+  ve o, mientras se mueve, el tamaño al que va. Al empezar a recogerse la zona ya es la pastilla. Nunca
+  se mide el cursor contra la región.
+- Las esperas viven en `ISLAND_TIMING` (`dwell`, `leaveDelay`) y las decide `getToggleDelay` con
+  `cursorHolds` (cerrada, solo si está quieta y el cursor la abre; abierta, si el cursor está encima).
+
 ### Arranque y bienvenida
 
-- **Inicio con Windows** (`tauri-plugin-autostart`, opción en Ajustes › General y casilla en la
-  bandeja, siempre con el estado real del sistema): Windows lo abre con `--autostart` y Glup arranca
-  como la pastilla recogida, sin desplegarse ni hacer ruido.
-- **Abierto a mano** (menú Inicio, acceso directo, sin `--autostart`; `useLaunchOpen`): la isla se
-  despliega fijada al arrancar, como «Abrir Glup», para que se note que se abrió. Lo decide Rust una
-  sola vez por proceso (`take_launch_open` devuelve true solo la primera vez): el webview puede
-  recargarse (Vite en dev, una recuperación) y el frontend nunca decide por su cuenta que es el arranque.
-  **En desarrollo** (`debug_assertions`) no se despliega al arrancar, porque cada recompilación de
-  Rust reinicia el proceso y la isla se abriría fijada sola: `take_launch_open` devuelve false salvo
-  con la variable de entorno `GLUP_LAUNCH_OPEN=1`, para probarlo a propósito. En release no cambia.
+- **Siempre arranca recogida**, con Windows o abierta a mano: nadie la despliega ni la fija al arrancar.
+  Solo la bienvenida de la primera vez se abre sola.
+- **Inicio con Windows** (opción en Ajustes › General y casilla en la bandeja, siempre con el estado real
+  del sistema): Windows la abre con `--autostart`. La entrada de Windows la lleva
+  `services/startup.rs` (skill `tauri-rust`).
 - **Instancia única:** solo despliega cuando de verdad se intenta abrir otro Glup, y no si ese segundo
   arranque trae `--autostart`.
 - **Bienvenida, solo la primera vez** (sin `settings.json` previo y sin `--autostart`; lo decide

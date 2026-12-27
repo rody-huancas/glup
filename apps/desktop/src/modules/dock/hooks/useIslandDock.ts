@@ -4,6 +4,7 @@ import type { BubbleSpot } from '@/modules/dock/interfaces/bubbleSpot';
 import type { DragUpdate } from '@/modules/dock/interfaces/dragUpdate';
 import type { IslandDock } from '@/modules/dock/interfaces/islandDock';
 import type { IslandScreen } from '@/modules/dock/interfaces/islandScreen';
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import type { IslandRest } from '@/modules/dock/types/islandRest';
 import { beginIslandDrag, getIslandScreens, setIslandBubble, setIslandDock, setIslandFrame } from '@/modules/dock/services/dock';
 import { bubbleOnDesktop, dragBubble, placeBubble, resolveBubble, sameSpot } from '@/modules/dock/utils/bubble';
@@ -20,19 +21,22 @@ import type { Point } from '@/shared/interfaces/point';
 
 interface UseIslandDockParams {
   // The drag began and ended: the machine keeps the island from opening meanwhile.
-  onMoving: (moving: boolean) => void;
+  onMoving : (moving: boolean) => void;
+  // Hidden, its pill is out to be clicked: it is laid out as the pill until it hides again.
+  peeking  : boolean;
 }
 
 // Where the island lives now: the saved dock (or the bubble's spot) on the screens there are (a screen
 // that is gone gives way to the main one), and while it is dragged, where it would land. The window
 // follows the placement.
-export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
+export const useIslandDock = ({ onMoving, peeking }: UseIslandDockParams) => {
   const [screens, setScreens]         = useState<IslandScreen[]>([]);
   const [saved, setSaved]             = useState<IslandDock | null>(null);
   const [preview, setPreview]         = useState<IslandDock | null>(null);
   const [savedSpot, setSavedSpot]     = useState<BubbleSpot | null>(null);
   const [spotPreview, setSpotPreview] = useState<BubbleSpot | null>(null);
   const [rest, setRest]               = useState<IslandRest>('pill');
+  const [opens, setOpens]             = useState<IslandOpen>('hover');
   const [delay, setDelay]             = useState<number | null>(null);
   const previewRef                    = useRef<IslandDock | null>(null);
   const spotRef                       = useRef<BubbleSpot | null>(null);
@@ -59,6 +63,7 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
         setSaved((current) => keepDock(current, view.islandDock));
         setSavedSpot((current) => keepSpot(current, view.islandBubble));
         setRest(view.islandRest);
+        setOpens(view.islandOpen);
         setDelay(view.revealDelay);
         restRef.current = view.islandRest;
       })
@@ -79,12 +84,14 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
   const resolved = useMemo(() => resolveDock(preview ?? saved, screens), [preview, saved, screens]);
   const bubble   = useMemo(() => (rest === 'bubble' ? resolveBubble(spotPreview ?? savedSpot, screens) : null), [rest, spotPreview, savedSpot, screens]);
 
+  const shown = peeking && rest === 'hidden' ? 'pill' : rest;
+
   // Until the screens are known it is laid out as the startup window (on top in the middle).
   const placement = useMemo(() => {
     if (bubble) return placeBubble({ spot: bubble.spot, work: workSize(bubble.screen) });
-    if (resolved) return placeIsland({ dock: resolved.dock, work: workSize(resolved.screen), rest });
-    return placeIsland({ dock: DEFAULT_DOCK, work: FALLBACK_WORK, rest });
-  }, [bubble, resolved, rest]);
+    if (resolved) return placeIsland({ dock: resolved.dock, work: workSize(resolved.screen), rest: shown });
+    return placeIsland({ dock: DEFAULT_DOCK, work: FALLBACK_WORK, rest: shown });
+  }, [bubble, resolved, shown]);
 
   const screen = bubble?.screen ?? resolved?.screen ?? null;
 
@@ -168,5 +175,5 @@ export const useIslandDock = ({ onMoving }: UseIslandDockParams) => {
     void beginIslandDrag().catch(() => onMoving(false));
   }, [onMoving, loadScreens]);
 
-  return { placement, dragging: preview !== null || spotPreview !== null, beginDrag, reveal: revealDelay(delay) };
+  return { placement, rest, opens, dragging: preview !== null || spotPreview !== null, beginDrag, reveal: revealDelay(delay) };
 };

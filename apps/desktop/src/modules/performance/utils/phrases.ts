@@ -57,6 +57,9 @@ export const uptimeText = (seconds: number): string => {
   return UPTIME_TEXTS.minutes(Math.max(1, Math.floor(seconds / MINUTE)));
 };
 
+// Turned on after its last full start (it slept, or was shut down with "inicio rápido"): worth telling both.
+export const restartedBefore = (onSeconds: number, restarted: number): boolean => restarted - onSeconds >= HOUR;
+
 export const shouldRestart = (seconds: number): boolean => seconds >= RESTART_DAYS * DAY;
 
 export const batteryHealthPhrase = (battery: BatteryInfo): string => {

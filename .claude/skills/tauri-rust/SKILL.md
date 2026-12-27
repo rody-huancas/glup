@@ -40,6 +40,9 @@ src-tauri/
    su etapa (`ActionProgress::at(task, Stage::…)`): cargar un modelo es `Preparing`; escribir, la red
    de seguridad, el ZIP y el historial, `Saving`; el hash y desempaquetar, `Verifying`. Varias
    descargas de una tarea se cuentan como una sola con `DownloadSpan`.
+   Una tarea que admite archivos mientras corre los recibe por `services/task_files.rs` (`TaskFiles`):
+   `add` los deja en espera, `take` los recoge entre archivo y archivo, y un `take` vacío cierra la tanda
+   (el siguiente `add` devuelve false y la interfaz empieza otra).
 4. **Cancelación** con una bandera compartida (`ActionControl`) que se revisa entre archivos o
    páginas. Cada llamada de una tarea empieza con `control.begin(&task_id)` (nunca
    `cancelled.store(false)`): así una tarea hecha de varias llamadas (descargar y luego la acción)
@@ -75,7 +78,8 @@ src-tauri/
     el webview decide dónde va la isla (`modules/dock`) y Rust da las pantallas con su área de trabajo
     (`get_island_screens`), pone la ventana (`set_island_frame`, recordando el marco) y la región como un
     rectángulo de la ventana (`set_island_area`); oculta en reposo, ese rectángulo no es clicable: la
-    región queda vacía y solo el `cursor_tracker` lo vigila (`zone_hit`); la burbuja en reposo la pide
+    región queda vacía y solo el `cursor_tracker` lo vigila (`zone_hit`). El `cursor_tracker` mira la
+    `zone` del pedido (lo que se ve o a lo que va), no la región, que es mayor mientras se mueve; la burbuja en reposo la pide
     redonda (`AreaShape { round }`, región elíptica). `set_island_frame` no recoloca la ventana si el
     marco no cambió (la burbuja se mueve dentro de su pantalla sin moverla). El arrastre lo sigue
     `island_drag.rs` (cursor y botón del mouse, hasta soltar). Los vigilantes (`island_watchdog.rs`)
@@ -118,6 +122,14 @@ src-tauri/
     (`NtQuerySystemInformation`, como el Administrador de tareas) y solo se abre un proceso nuevo para
     leer su ruta; una lectura cuesta unos 10 ms de procesador (la prueba lo mide). «Cerrar» manda
     `WM_CLOSE` a sus ventanas y espera; forzar (`TerminateProcess`) solo si se pide después.
+    El tiempo encendida sale del reloj de energía de Windows (`PowerClock` en `system.rs`:
+    `QueryInterruptTime` y `LastWakeTime`), no del registro de eventos: cuenta desde lo último entre el
+    arranque completo y la vuelta de una suspensión, hibernación o apagado con «inicio rápido».
+    «Abrir al encender» (`services/startup.rs`): la entrada de `HKCU\…\Run` la escribe Glup con la ruta
+    entre comillas y la elección se guarda en `settings.autostart`. `fix_entry` la repara en cada
+    arranque (si el programa se movió o el desinstalador la borró) y también desde el instalador; se lee
+    como activa solo si apunta a un programa que existe y el Administrador de tareas no la apagó. En
+    desarrollo no se toca, salvo con `GLUP_DEV_SHELL=1`.
     «Ordenar una carpeta» (`services/folder_sort/`): lo que decide es puro y con pruebas en carpetas
     temporales (`classify.rs` lee `categories.json` con `include_str!`; `filters.rs`, `plan.rs`); mover
     es `mover.rs` (renombrar sin reemplazar, o copiar y comparar si cruza de disco) y deshacer,

@@ -14,6 +14,7 @@ const task = (id: string, owner: Task['owner'], status: Task['status'], createdA
   progress   : null,
   result     : null,
   cancelling : false,
+  grows      : false,
   finishedAt : null,
   createdAt,
 });
@@ -35,6 +36,15 @@ describe('task owners', () => {
     expect(home.map((item) => item.id)).toEqual(['reduce', 'sign']);
     expect(getVisibleTask(home)?.id).toBe('sign');
     expect(getVisibleTask(tasksForPage([task('scan', 'cleanup', 'done')], 'home'))).toBeNull();
+  });
+
+  it('shows the running task, otherwise the latest result (never an older one)', () => {
+    const older  = { ...task('older', 'home', 'done'), finishedAt: 10 };
+    const newer  = { ...task('newer', 'home', 'done'), finishedAt: 20 };
+
+    expect(getVisibleTask([older, newer])?.id).toBe('newer');
+    expect(getVisibleTask([newer, older])?.id).toBe('newer');
+    expect(getVisibleTask([older, newer, task('now', 'home', 'running')])?.id).toBe('now');
   });
 
   it('opens the owner of the most recent task that finished while collapsed', () => {

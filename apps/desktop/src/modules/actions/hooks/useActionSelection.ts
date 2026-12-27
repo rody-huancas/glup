@@ -1,5 +1,7 @@
 import { LOADING_SLOW_DELAY } from '@/modules/actions/constants/loading';
+import { GROWING_ACTIONS } from '@/modules/actions/constants/implemented';
 import { ACTIONS_TIMING } from '@/modules/actions/constants/timing';
+import type { FileInfo } from '@/modules/actions/interfaces/fileInfo';
 import type { FileSelection } from '@/modules/actions/interfaces/fileSelection';
 import type { LoadResult } from '@/modules/actions/interfaces/loadResult';
 import type { PendingSelection } from '@/modules/actions/interfaces/pendingSelection';
@@ -38,7 +40,8 @@ import type { JpgQuality } from '@/modules/photos/types/jpgQuality';
 import { needsPhotoTool } from '@/modules/photos/utils/photos';
 import type { SaveDestination } from '@/modules/settings/interfaces/appSettings';
 import type { TaskSpec } from '@/modules/tasks/interfaces/taskSpec';
-import { enqueueTask } from '@/modules/tasks/store/taskStore';
+import { enqueueTask, getTasks, joinTask } from '@/modules/tasks/store/taskStore';
+import { findGrowingTask } from '@/modules/tasks/utils/growingTask';
 import { extractText } from '@/modules/text/services/extractText';
 import { TRANSCRIBE_TEXTS } from '@/modules/transcribe/constants/transcribe';
 import type { TranscribeOptions } from '@/modules/transcribe/interfaces/transcribeOptions';
@@ -68,6 +71,12 @@ interface UseActionSelectionParams {
   onReadQr    : (paths: string[]) => void;
   // And «Renombrar en lote», with every file.
   onRename    : (paths: string[]) => void;
+}
+
+interface LoadParams {
+  paths : string[];
+  // They may go at the end of the batch still running, when it does the same with them.
+  join  : boolean;
 }
 
 interface ExecuteParams {
@@ -130,6 +139,15 @@ const BACK_STEPS: Partial<Record<ActionsPhase, ActionsPhase>> = {
   numbering        : 'choosing',
 };
 
+// A photo this Windows cannot open yet has to ask for its download first, so it goes on its own.
+const joinRunning = async (selection: FileSelection): Promise<boolean> => {
+  const task = findGrowingTask({ tasks: getTasks(), selection });
+  if (!task) return false;
+
+  const asksFirst = await getHeifSupport().then((support) => needsPhotoTool(selection.files, support)).catch(() => false);
+  return asksFirst ? false : joinTask(task.id, selection.files);
+};
+
 // Choosing what to do with the dropped files. Running it is handed to the task store, which outlives the
 // panel: the selection is cleared right away and the task shows its progress and result on its own.
 export const useActionSelection = ({ onFinished, destination, bundle, onSign, onOrganize, onScan, onTrim, onSubtitles, onImages, onReadQr, onRename }: UseActionSelectionParams) => {
@@ -182,7 +200,7 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
   // The count and the skeleton show at once; the real selection replaces them when Rust answers.
   // A PDF with a password is refused with its own notice.
-  const load = useCallback(async (paths: string[]): Promise<LoadResult> => {
+  const load = useCallback(async ({ paths, join }: LoadParams): Promise<LoadResult> => {
     clearTimers();
 
     const ticket   = loadId.current + 1;
@@ -197,14 +215,17 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
     try {
       const files = await getFilesInfo(paths);
-      if (ticket !== loadId.current) return { selection: null, notice: null };
+      if (ticket !== loadId.current) return { selection: null, notice: null, joined: false };
 
       // One PDF with a password only offers "Quitar contraseña"; with other files it is refused.
-      if (files.length > 1 && files.some((file) => file.protected)) return { selection: null, notice: PDF_TEXTS.password };
+      if (files.length > 1 && files.some((file) => file.protected)) return { selection: null, notice: PDF_TEXTS.password, joined: false };
 
       const next = createSelection({ paths, files });
+      if (next && join && (await joinRunning(next))) return { selection: null, notice: null, joined: true };
+      if (ticket !== loadId.current) return { selection: null, notice: null, joined: false };
+
       setSelection(next);
-      return { selection: next, notice: null };
+      return { selection: next, notice: null, joined: false };
     } finally {
       window.clearTimeout(slowTimer);
 
@@ -227,9 +248,17 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
   // "Reducir peso · contrato.pdf", with the selection's icon.
   const describe = useCallback((actionId: ActionId, current: FileSelection): Omit<TaskSpec, 'run'> => {
-    const label = current.actions.find((action) => action.id === actionId)?.label ?? '';
+    const label   = current.actions.find((action) => action.id === actionId)?.label ?? '';
+    const titleOf = (files: FileInfo[]) => `${label} · ${getSelectionSummary({ ...current, files }).label}`;
 
-    return { title: `${label} · ${getSelectionSummary(current).label}`, actionId, type: current.type, fileCount: current.files.length, owner: 'home' };
+    return {
+      title     : titleOf(current.files),
+      actionId,
+      type      : current.type,
+      fileCount : current.files.length,
+      owner     : 'home',
+      titleWith : GROWING_ACTIONS.includes(actionId) ? (added) => titleOf([...current.files, ...added]) : undefined,
+    };
   }, []);
 
   // Queued in the task store (one at a time); the selection is done and the panel shows the task.
@@ -300,7 +329,7 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
     if (actionId === 'extract-text') {
       const files       = selection.files;
       const destination = destinationRef.current;
-      return enqueue('extract-text', ({ onProgress, isCancelled }) => extractText({ files, destination, onProgress, isCancelled }));
+      return enqueue('extract-text', ({ taskId, onProgress, isCancelled }) => extractText({ files, destination, taskId, onProgress, isCancelled }));
     }
 
     // So does the organizing screen.
@@ -499,14 +528,15 @@ export const useActionSelection = ({ onFinished, destination, bundle, onSign, on
 
     const paths       = selection.paths;
     const destination = destinationRef.current;
-    const name        = getSelectionSummary(selection).label;
+    const titleOf     = (files: FileInfo[]) => TRANSCRIBE_TEXTS.taskTitle(getSelectionSummary({ ...selection, files }).label);
     const spec: TaskSpec = {
-      title     : TRANSCRIBE_TEXTS.taskTitle(name),
+      title     : titleOf(selection.files),
       actionId  : 'transcribe',
       type      : selection.type,
       fileCount : paths.length,
       owner     : 'home',
-      run       : ({ taskId }) => transcribeAudio({ paths, options, taskId }).then((report) => toTranscribeResult({ report, paths, destination })),
+      titleWith : (added) => titleOf([...selection.files, ...added]),
+      run       : ({ taskId }) => transcribeAudio({ paths, options, taskId }).then((report) => toTranscribeResult({ report, destination })),
     };
 
     runOrLearn({ spec, needs: options.level === 'fast' ? 'transcribe-fast' : 'transcribe-precise' });

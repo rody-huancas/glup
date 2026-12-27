@@ -1,5 +1,5 @@
 // The PC as a whole, read with Windows' own calls: processor, memory, disk activity, free space on
-// each disk, the battery and the time since the last restart. Nothing is changed here.
+// each disk, the battery and how long it has been on. Nothing is changed here.
 use serde::Serialize;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -44,6 +44,30 @@ pub fn health(full: Option<i32>, design: Option<i32>) -> Option<u8> {
     }
 }
 
+// Windows counts both from its last full start, in 100 ns, sleep and shutdowns with "inicio rápido"
+// included: now, and the last time it came back from one of those (0: none yet).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PowerClock {
+    pub now       : u64,
+    pub last_wake : u64,
+}
+
+const TICKS_PER_SECOND: u64 = 10_000_000;
+
+impl PowerClock {
+    // Since it was last turned on, whichever was later: a full start, or coming back from sleep,
+    // hibernation or a shutdown with "inicio rápido" (to Windows, a hibernation too).
+    pub fn on_seconds(self) -> u64 {
+        let since = if self.last_wake <= self.now { self.last_wake } else { 0 };
+        (self.now - since) / TICKS_PER_SECOND
+    }
+
+    // Since the last full start ("Reiniciar", or a shutdown without "inicio rápido").
+    pub fn restart_seconds(self) -> u64 {
+        self.now / TICKS_PER_SECOND
+    }
+}
+
 #[cfg(windows)]
 mod engine {
     use std::{mem::size_of, ptr::null_mut};
@@ -53,13 +77,14 @@ mod engine {
         Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDriveStringsW, GetVolumeInformationW},
         System::{
             Performance::{PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterValue, PdhOpenQueryW, PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE},
-            Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
-            SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX},
+            Power::{CallNtPowerInformation, GetSystemPowerStatus, LastWakeTime, SYSTEM_POWER_STATUS},
+            SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX},
             Threading::GetSystemTimes,
+            WindowsProgramming::QueryInterruptTime,
         },
     };
 
-    use super::{health, BatteryInfo, CpuTimes, DiskSpace};
+    use super::{health, BatteryInfo, CpuTimes, DiskSpace, PowerClock};
 
     const DRIVE_FIXED: u32 = 3;
     const NO_BATTERY: u8   = 128;
@@ -90,10 +115,18 @@ mod engine {
         (status.ullTotalPhys.saturating_sub(status.ullAvailPhys), status.ullTotalPhys)
     }
 
-    // Since Windows last really started (a shutdown with "inicio rápido" does not count, a restart does).
-    pub fn uptime_seconds() -> u64 {
-        let millis = unsafe { GetTickCount64() };
-        millis / 1000
+    // Windows' own power clock, not its event log: the log has other words in each language and drops old
+    // lines. The time asked for has to count sleep too (the "unbiased" one does not).
+    pub fn power_clock() -> PowerClock {
+        let mut clock = PowerClock { now: 0, last_wake: 0 };
+        let wake      = (&raw mut clock.last_wake).cast();
+        unsafe {
+            if CallNtPowerInformation(LastWakeTime, std::ptr::null(), 0, wake, size_of::<u64>() as u32) != 0 {
+                clock.last_wake = 0;
+            }
+            QueryInterruptTime(&mut clock.now);
+        }
+        clock
     }
 
     pub fn disks() -> Vec<DiskSpace> {
@@ -200,8 +233,8 @@ mod engine {
         (0, 0)
     }
 
-    pub fn uptime_seconds() -> u64 {
-        0
+    pub fn power_clock() -> PowerClock {
+        PowerClock { now: 0, last_wake: 0 }
     }
 
     pub fn disks() -> Vec<DiskSpace> {
@@ -240,6 +273,24 @@ mod tests {
     }
 
     #[test]
+    fn the_time_on_counts_from_the_last_time_it_was_turned_on() {
+        const HOUR: u64 = 3600 * TICKS_PER_SECOND;
+
+        // Fully started 15 days ago, shut down every night with "inicio rápido", on for 5 hours today.
+        let daily = PowerClock { now: 15 * 24 * HOUR, last_wake: 15 * 24 * HOUR - 5 * HOUR };
+        assert_eq!(daily.on_seconds(), 5 * 3600);
+        assert_eq!(daily.restart_seconds(), 15 * 24 * 3600);
+
+        // Restarted 2 hours ago and never slept since.
+        let restarted = PowerClock { now: 2 * HOUR, last_wake: 0 };
+        assert_eq!(restarted.on_seconds(), 2 * 3600);
+        assert_eq!(restarted.restart_seconds(), 2 * 3600);
+
+        // A wake Windows places after now is not believed.
+        assert_eq!(PowerClock { now: HOUR, last_wake: 2 * HOUR }.on_seconds(), 3600);
+    }
+
+    #[test]
     fn battery_health_is_full_against_new() {
         assert_eq!(health(Some(41_000), Some(50_000)), Some(82));
         assert_eq!(health(Some(52_000), Some(50_000)), Some(100));
@@ -253,6 +304,8 @@ mod tests {
         let (used, total) = memory();
         assert!(total > 0 && used <= total);
         assert!(disks().iter().any(|disk| disk.total > 0 && disk.free <= disk.total));
-        assert!(uptime_seconds() > 0);
+        let clock = power_clock();
+        assert!(clock.restart_seconds() > 0);
+        assert!(clock.on_seconds() <= clock.restart_seconds());
     }
 }

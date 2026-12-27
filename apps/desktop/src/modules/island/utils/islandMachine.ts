@@ -16,6 +16,8 @@ export const INITIAL_MACHINE: IslandMachine = {
   capturing  : false,
   moving     : false,
   rest       : 'pill',
+  opens      : 'hover',
+  peeking    : false,
   notice     : null,
   resets     : 0,
   holds      : [],
@@ -24,6 +26,8 @@ export const INITIAL_MACHINE: IslandMachine = {
 
 const OPEN_PHASES: IslandPhase[]   = ['expanding', 'expanded'];
 const CLOSED_PHASES: IslandPhase[] = ['collapsed', 'collapsing', 'notice'];
+// Closed and still: while it closes the cursor does not open it.
+const RESTING_PHASES: IslandPhase[] = ['collapsed', 'notice'];
 
 const isHiddenBy = (machine: IslandMachine): boolean => machine.fullscreen || machine.trayHidden || machine.capturing;
 
@@ -78,6 +82,14 @@ const step = (machine: IslandMachine, event: IslandEvent): IslandMachine => {
       if (event.rest === machine.rest) return machine;
       return { ...machine, rest: event.rest, moving: false, notice: null, phase: phase === 'notice' ? 'collapsed' : phase };
 
+    case 'opens':
+      return { ...machine, opens: event.opens };
+
+    // The pill of a hidden island comes out to be clicked, or goes back.
+    case 'peek':
+      if (!event.on) return phase === 'collapsed' ? { ...machine, peeking: false } : machine;
+      return hoverPeeks(machine) ? { ...machine, peeking: true } : machine;
+
     // A click outside the window (it lost the focus): the open bubble closes, as it was opened with a
     // click. Not while the person is in the middle of something (a native dialog takes the focus too).
     // Opened from the Explorer it closes too, unless pinned; a step half done does not keep it (its
@@ -131,6 +143,8 @@ const normalize = (machine: IslandMachine): IslandMachine => {
     notice  : machine.phase === 'notice' ? machine.notice : null,
     pinned  : OPEN_PHASES.includes(machine.phase) && machine.pinned,
     clicked : OPEN_PHASES.includes(machine.phase) && machine.clicked,
+    // With the panel open it stays until it closes, even if the setting changes meanwhile.
+    peeking : machine.peeking && machine.rest === 'hidden' && machine.phase !== 'hidden' && (machine.opens === 'click' || machine.phase !== 'collapsed'),
   };
 };
 
@@ -156,9 +170,24 @@ export const isSettledPhase = (phase: IslandPhase): boolean => phase === 'collap
 
 export const hoverEnabled = (machine: IslandMachine): boolean => machine.inside && !machine.locked && !machine.moving;
 
-// The pill opens when the cursor rests on it; the bubble only reacts (it grows a little) and opens with a
-// click, so dragging it never opens it.
-export const hoverOpens = (machine: IslandMachine): boolean => hoverEnabled(machine) && machine.rest !== 'bubble';
+// The still pill opens when the cursor rests on it, unless Ajustes says only with a click; the bubble only
+// reacts (it grows a little) and opens with a click, so dragging it never opens it.
+export const hoverOpens = (machine: IslandMachine): boolean =>
+  hoverEnabled(machine) && machine.opens === 'hover' && machine.rest !== 'bubble' && RESTING_PHASES.includes(machine.phase);
+
+// The cursor for the open and close timers: closed, only when resting there opens it; open, being on it.
+export const cursorHolds = (machine: IslandMachine): boolean => (OPEN_PHASES.includes(machine.phase) ? machine.inside : hoverOpens(machine));
+
+// Hidden and opened with a click: the cursor resting against its edge brings the pill out…
+export const hoverPeeks = (machine: IslandMachine): boolean =>
+  hoverEnabled(machine) && machine.opens === 'click' && machine.rest === 'hidden' && machine.phase === 'collapsed' && !machine.peeking;
+
+// …and it hides again once the cursor is not on it.
+export const hidesPeek = (machine: IslandMachine): boolean => machine.peeking && machine.phase === 'collapsed' && !machine.inside;
+
+// A click anywhere on the closed island opens it (the pill, or the one peeking out; the bubble always
+// does).
+export const opensByClick = (machine: IslandMachine): boolean => machine.opens === 'click' && (machine.rest === 'pill' || machine.peeking);
 
 // Leaving the panel does not close it while pinned or while the person is in the middle of something.
 // Glup eating or working no longer counts: tasks go on in the background with the pill's progress.
@@ -183,6 +212,7 @@ export const checkInvariants = (machine: IslandMachine): string[] => {
   if (machine.pinned && !OPEN_PHASES.includes(machine.phase)) broken.push('fijada estando cerrada');
   if (machine.moving && machine.phase !== 'collapsed') broken.push('arrastrada sin estar recogida');
   if (machine.rest === 'hidden' && (machine.notice !== null || machine.moving)) broken.push('aviso o arrastre sin pastilla (oculta)');
+  if (machine.peeking && (machine.rest !== 'hidden' || machine.phase === 'hidden')) broken.push('asomada sin estar oculta en reposo');
 
   return broken;
 };
@@ -200,5 +230,7 @@ export const describeEvent = (event: IslandEvent): string => {
   if (event.type === 'holds') return `holds(${event.holds.join(', ') || 'ninguno'})`;
   if (event.type === 'moving') return `moving(${event.on ? 'arrastrando' : 'soltada'})`;
   if (event.type === 'rest') return `rest(${REST_NAMES[event.rest]})`;
+  if (event.type === 'opens') return `opens(${event.opens === 'click' ? 'con clic' : 'con el cursor'})`;
+  if (event.type === 'peek') return `peek(${event.on ? 'asoma' : 'se esconde'})`;
   return event.type;
 };

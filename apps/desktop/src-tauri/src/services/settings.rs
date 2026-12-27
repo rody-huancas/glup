@@ -69,6 +69,8 @@ pub struct Settings {
     // "Cómo se muestra": the island as always, hidden (modo oculto: nothing on screen until the cursor
     // rests against its edge, its shortcut or the tray) or a floating bubble.
     pub island_rest: IslandRest,
+    // "Abrir la isla": resting the cursor on it, or only a click (the bubble always takes a click).
+    pub island_open: IslandOpen,
     // Where the bubble floats (None: in the middle of the main screen); checked by the webview as the dock.
     pub island_bubble: Option<BubbleSpot>,
     // How long the cursor rests against the edge before a hidden Glup comes out (ms; None: the default).
@@ -92,6 +94,9 @@ pub struct Settings {
     pub send_to_off: bool,
     // Ajustes › General › «¿Cómo te llamo?»: the name of the greeting in Inicio (None: the account's).
     pub user_name: Option<String>,
+    // "Abrir Glup al encender la computadora", as chosen (None: never): the entry of Windows is made to
+    // match it at every start (see startup::repair).
+    pub autostart: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +123,14 @@ pub enum IslandRest {
     Pill,
     Hidden,
     Bubble,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IslandOpen {
+    #[default]
+    Hover,
+    Click,
 }
 
 // The bubble's middle as shares (0 to 1) of its screen's work area, and the screen: the same spot on
@@ -257,6 +270,7 @@ mod tests {
 
         let first: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(first.island_rest, IslandRest::Pill);
+        assert_eq!(first.island_open, IslandOpen::Hover);
         assert_eq!(first.island_bubble, None);
     }
 }

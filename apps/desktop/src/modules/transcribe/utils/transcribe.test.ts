@@ -34,13 +34,13 @@ describe('transcribe step', () => {
 
 describe('transcribe result', () => {
   it('carries the text and the subtitles', () => {
-    const result = toTranscribeResult({ report: { text: 'Hola.', subtitles: '1\n…', seconds: 200, cancelled: false, entryId: 'e' }, paths: ['C:/a/nota.m4a'], destination });
+    const result = toTranscribeResult({ report: { text: 'Hola.', subtitles: '1\n…', seconds: 200, cancelled: false, entryId: 'e', paths: ['C:/a/nota.m4a'] }, destination });
     expect(result.message).toBe('Audio pasado a texto · 3 min 20 s');
     expect(result.text?.subtitles).toBe('1\n…');
   });
 
   it('nobody spoke: Glup confused', () => {
-    const result = toTranscribeResult({ report: { text: ' ', subtitles: '', seconds: 30, cancelled: false, entryId: null }, paths: [], destination });
+    const result = toTranscribeResult({ report: { text: ' ', subtitles: '', seconds: 30, cancelled: false, entryId: null, paths: [] }, destination });
     expect(result.tone).toBe('failed');
     expect(result.message).toBe('No escuché a nadie hablar en esto');
   });

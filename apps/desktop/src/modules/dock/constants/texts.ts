@@ -1,4 +1,5 @@
 import type { DockEdge } from '@/modules/dock/types/dockEdge';
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import { formatDecimal } from '@/shared/utils/numbers';
 
 export const DOCK_TEXTS = {
@@ -16,6 +17,16 @@ export const DOCK_TEXTS = {
   failed        : 'No pude moverlo. Vuelve a intentarlo.',
 };
 
+// "Abrir la isla": what each option does depends on whether it is seen at rest.
+export const OPEN_TEXTS = {
+  title   : 'Abrir la isla',
+  bubble  : 'La burbuja siempre se abre con un clic.',
+  options : {
+    hover : { label: 'Al pasar el cursor', hint: 'Deja el cursor encima un instante y se abre sola', hidden: 'Lleva el cursor a su borde y se abre sola' },
+    click : { label: 'Al hacer clic', hint: 'El cursor solo la ilumina; se abre cuando le haces clic', hidden: 'Lleva el cursor a su borde para que asome y hazle clic' },
+  } satisfies Record<IslandOpen, { label: string; hint: string; hidden: string }>,
+};
+
 export const LOOK_TEXTS = {
   title       : 'Cómo se muestra',
   island      : 'Isla',
@@ -29,8 +40,8 @@ export const LOOK_TEXTS = {
   delayOption : (ms: number) => `${formatDecimal(ms / 1000, 2)} s`,
   taskbar     : 'Tu barra de tareas se oculta sola en ese borde y también sale al llevar el cursor ahí: pueden competir. Mejor elige otro borde para Glup.',
   introTitle  : 'Glup queda oculto',
-  introBody   : (shortcut: string | null) =>
-    `Para abrirlo, lleva el cursor al borde donde estaba y espera un instante${shortcut ? `, usa ${shortcut}` : ''} o toca «Abrir Glup» en su ícono de la bandeja.`,
+  introBody   : (shortcut: string | null, open: IslandOpen) =>
+    `Para abrirlo, lleva el cursor al borde donde estaba y espera un instante${open === 'click' ? ' a que asome para hacerle clic' : ''}${shortcut ? `, usa ${shortcut}` : ''} o toca «Abrir Glup» en su ícono de la bandeja.`,
   introKeep   : 'Mejor como isla',
   introOk     : 'Entendido',
   failed      : 'No pude cambiarlo. Vuelve a intentarlo.',

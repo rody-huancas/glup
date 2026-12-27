@@ -81,8 +81,8 @@ export const getContentStyle = (placement: IslandPlacement): CSSProperties => ({
 
 export const getPillDotStyle = (placement: IslandPlacement): CSSProperties => rectStyle(pillDotPoint(placement));
 
-// The resting bubble's circle (for its shadow) and the box of its progress ring.
-export const getBubbleStyle = (placement: IslandPlacement): CSSProperties => rectStyle(pillBody(placement));
+// The resting pill or circle (for its button and the bubble's shadow) and the box of its progress ring.
+export const getRestStyle = (placement: IslandPlacement): CSSProperties => rectStyle(pillBody(placement));
 
 export const getBubbleRingStyle = (placement: IslandPlacement): CSSProperties => rectStyle(bubbleRingBox(placement));
 

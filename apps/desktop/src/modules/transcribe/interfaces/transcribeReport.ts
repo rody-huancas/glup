@@ -5,4 +5,6 @@ export interface TranscribeReport {
   seconds   : number;
   cancelled : boolean;
   entryId   : string | null;
+  // Every file of the batch, in order, the ones that joined it included.
+  paths     : string[];
 }

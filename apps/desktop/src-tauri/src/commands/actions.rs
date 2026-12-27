@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use tauri::{
     ipc::{InvokeBody, Request},
     AppHandle, Manager,
@@ -6,6 +8,7 @@ use tauri::{
 use crate::services::{
     actions::{self, ActionReport, ActionRequest, FinishPageImagesRequest, OrganizeRequest, PageImagesRequest, PasswordCheckRequest, SignRequest},
     pdf::save_images::{self, PageImageSessions, SavePageParams, PAGE_ERROR},
+    task_files::TaskFiles,
     tasks::{self, TaskRecord},
 };
 
@@ -96,6 +99,18 @@ pub fn get_active_tasks(app: AppHandle) -> Vec<TaskRecord> {
 #[tauri::command]
 pub fn dismiss_task(app: AppHandle, id: String) {
     tasks::dismiss(&app, &id);
+}
+
+// Files dropped while a task goes on join it, at the end; false when it was already finishing.
+#[tauri::command]
+pub fn add_task_files(app: AppHandle, task_id: String, paths: Vec<String>) -> bool {
+    app.state::<TaskFiles>().add(&task_id, paths.into_iter().map(PathBuf::from).collect())
+}
+
+// For the actions the panel runs itself ("Sacar texto"): what joined meanwhile; nothing closes the batch.
+#[tauri::command]
+pub fn take_task_files(app: AppHandle, task_id: String) -> Vec<String> {
+    app.state::<TaskFiles>().take(Some(&task_id)).into_iter().map(|path| path.to_string_lossy().into_owned()).collect()
 }
 
 // The file in progress finishes; the next ones are not started.

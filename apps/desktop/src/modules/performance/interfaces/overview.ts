@@ -10,7 +10,9 @@ export interface Overview {
   diskBusy    : number | null;
   disks       : DiskSpace[];
   battery     : BatteryInfo | null;
-  // Seconds since the last restart.
-  uptime      : number;
+  // Seconds since it was last turned on, waking up included.
+  onSeconds   : number;
+  // Seconds since the last full start («Reiniciar»).
+  restarted   : number;
   apps        : AppUsage[];
 }

@@ -45,7 +45,9 @@ use crate::services::{
     social,
     upscale,
     settings::{self as app_settings, SaveMode},
-    signatures, tasks,
+    signatures,
+    task_files::TaskFiles,
+    tasks,
     video::{self, plan::VideoOptions, ReduceVideoParams, VideoResult, ALREADY_LIGHT, REDUCED_SUFFIX as VIDEO_SUFFIX, VIDEO_EXTENSION},
 };
 
@@ -59,6 +61,12 @@ pub const JPG_GUARD_ERROR: &str   = "No pude pasarla a JPG sin que se viera peor
 
 pub const FILES_ZIP_PREFIX: &str   = "archivos";
 pub const RESULTS_ZIP_PREFIX: &str = "resultados";
+
+// One result per file, so they can go inside one ZIP.
+const BUNDLED_ACTIONS: [&str; 11] = ["convert", "to-jpg", "compress", "remove-background", "protect", "watermark", "page-numbers", "extract-audio", "social-size", "photo-mark", "upscale"];
+// The ones that take files dropped while they run, at the end of the same batch: one result per file and
+// the same options for all ("Tamaño para redes" frames each photo; a PDF or a ZIP of several is one result).
+const GROWING_ACTIONS: [&str; 10] = ["convert", "to-jpg", "compress", "remove-background", "protect", "watermark", "page-numbers", "extract-audio", "photo-mark", "upscale"];
 
 const IMAGE_KIND: &str = "image";
 const PDF_KIND: &str   = "pdf";
@@ -289,9 +297,16 @@ struct Run<'a> {
     keep_location: bool,
     // At most this many files at once (Carpetas automáticas works lightly, in the background).
     threads: usize,
+    // Files of this same task already done, when others joined it: the count goes on from there.
+    before: usize,
 }
 
 impl Run<'_> {
+    // Every file of the task: the ones done before, these and the ones dropped meanwhile.
+    fn total(&self) -> usize {
+        self.before + self.paths.len() + self.app.state::<TaskFiles>().waiting(self.task.as_deref())
+    }
+
     fn progress(&self, params: ProgressParams) {
         let progress = ActionProgress {
             task_id : self.task.clone(),
@@ -314,25 +329,25 @@ impl Run<'_> {
                 return true;
             }
 
-            self.progress(ProgressParams { current: index, total: self.paths.len(), name: &file_name(source), active: 1 });
+            self.progress(ProgressParams { current: self.before + index, total: self.total(), name: &file_name(source), active: 1 });
             work(source);
         }
 
-        self.progress(ProgressParams { current: self.paths.len(), total: self.paths.len(), name: "", active: 1 });
+        self.progress(ProgressParams { current: self.before + self.paths.len(), total: self.total(), name: "", active: 1 });
         false
     }
 
     // Up to (cores - 1) files at once; progress counts finished files.
     fn each_parallel<T: Send>(&self, work: impl Fn(&Path) -> T + Sync) -> (Vec<Option<T>>, bool) {
         let threads = worker_count().min(self.threads).min(self.paths.len()).max(1);
-        self.progress(ProgressParams { current: 0, total: self.paths.len(), name: "", active: threads });
+        self.progress(ProgressParams { current: self.before, total: self.total(), name: "", active: threads });
 
         let results = run_parallel(ParallelParams {
             paths       : &self.paths,
             threads,
             cancel      : self.cancel,
             work,
-            on_finished : &|done| self.progress(ProgressParams { current: done, total: self.paths.len(), name: "", active: threads }),
+            on_finished : &|done| self.progress(ProgressParams { current: self.before + done, total: self.total(), name: "", active: threads }),
         });
 
         let cancelled = results.iter().any(Option::is_none);
@@ -562,7 +577,6 @@ fn run_photo_mark(run: &Run, options: &photo_mark::MarkOptions) -> Collected {
 // counted in the progress, and where they run. Cancelar stops between two pieces.
 fn run_upscale(run: &Run, options: upscale::UpscaleOptions) -> Collected {
     upscale::prepare(run.app, &run.task, options.level);
-    let total       = run.paths.len();
     let mut results = Vec::new();
     let mut sizes   = Vec::new();
     let mut cancelled = false;
@@ -575,6 +589,8 @@ fn run_upscale(run: &Run, options: upscale::UpscaleOptions) -> Collected {
         let name    = file_name(source);
         let on_tile = |done: usize, pieces: usize, device| {
             let share  = done as f64 / pieces.max(1) as f64;
+            let total  = run.total();
+            let index  = run.before + index;
             let pieces_text = format!("Bloque {done} de {pieces}");
             let detail = if total > 1 { format!("Foto {} de {total} · {pieces_text}", index + 1) } else { pieces_text };
             progress::emit(run.app, ActionProgress {
@@ -737,14 +753,16 @@ struct BundleParams<'a> {
     collected: Collected,
     destination: &'a Destination,
     action: &'a str,
+    // The first file dropped: its folder is the one of "Misma carpeta".
+    first: Option<&'a Path>,
 }
 
 // "Entregar todo en un ZIP": the results (made in the scratch folder) go into resultados-AAAA-MM-DD-HHmm.zip.
 fn bundle(params: BundleParams) -> Collected {
-    let BundleParams { run, collected, destination, action } = params;
+    let BundleParams { run, collected, destination, action, first } = params;
     let outputs: Vec<PathBuf> = collected.outcomes.iter().filter_map(|item| item.output.as_ref().map(PathBuf::from)).collect();
 
-    let (Some(first), false) = (run.paths.first(), outputs.is_empty()) else {
+    let (Some(first), false) = (first, outputs.is_empty()) else {
         return Collected { entries: Vec::new(), ..collected };
     };
 
@@ -785,6 +803,38 @@ pub fn run(app: &AppHandle, request: ActionRequest) -> Result<ActionReport, Stri
     run_with(RunWithParams { app, request, cancel: &control.cancelled, rule: None, threads: usize::MAX })
 }
 
+// One round of an action over the files of `run`.
+fn run_files(run: &Run, action: &str, options: &ActionOptions) -> Result<(Collected, PageOutput), String> {
+    let all_pdfs = run.paths.iter().all(|path| is_pdf(path));
+    let videos   = run.paths.iter().all(|path| is_video(path));
+    let bundle   = options.bundle.unwrap_or(false);
+
+    let collected = match (action, options.format) {
+        ("convert", Some(format))   => run_convert(run, format),
+        ("to-jpg", _)               => run_to_jpg(run, options.jpg.unwrap_or_default()),
+        ("compress", _) if all_pdfs => run_reduce_pdf(run, options.reduce.unwrap_or_default()),
+        ("compress", _) if videos   => run_reduce_video(run, options.video.unwrap_or_default()),
+        ("compress", _)             => run_compress(run),
+        ("to-pdf", _)               => run_to_pdf(run),
+        ("extract-audio", _)        => run_extract_audio(run, options.audio.unwrap_or_default()),
+        ("remove-background", _)    => run_remove_background(run, options.background.unwrap_or_default()),
+        ("social-size", _)          => run_social(run, options.social.clone().unwrap_or_default()),
+        ("photo-mark", _)           => run_photo_mark(run, &options.mark.clone().unwrap_or_default()),
+        ("upscale", _)              => run_upscale(run, options.upscale.unwrap_or_default()),
+        ("zip", _)                  => run_zip(run),
+        ("merge", _)                => run_merge(run),
+        ("split-pages", _)          => return Ok(run_split(SplitParams { run, split: options.split.clone(), bundle })),
+        ("protect", _)              => run_protect(run, options.password.as_deref().unwrap_or_default()),
+        ("unlock", _)               => run_unlock(run, options.password.as_deref().unwrap_or_default()),
+        ("watermark", _)            => run_watermark(run, options.watermark.as_ref()),
+        ("page-numbers", _)         => run_numbering(run, options.numbering.as_ref()),
+        ("extract-images", _)       => return Ok(run_extract_images(run, bundle)),
+        _                           => return Err(UNSUPPORTED_ERROR.to_string()),
+    };
+
+    Ok((collected, PageOutput::default()))
+}
+
 pub struct RunWithParams<'a> {
     pub app     : &'a AppHandle,
     pub request : ActionRequest,
@@ -803,12 +853,20 @@ pub fn run_with(params: RunWithParams) -> Result<ActionReport, String> {
         format: None, destination: None, bundle: None, split: None, reduce: None, background: None, password: None, watermark: None, numbering: None,
         video: None, jpg: None, audio: None, social: None, mark: None, upscale: None,
     });
-    let destination = options.destination.unwrap_or_default();
-    let paths       = request.paths.iter().map(PathBuf::from).collect::<Vec<_>>();
-    let total       = paths.len();
+    let destination = options.destination.clone().unwrap_or_default();
+    let waiting     = app.state::<TaskFiles>();
     let action      = request.action_id.as_str();
-    let bundled     = options.bundle.unwrap_or(false) && total > 1 && matches!(action, "convert" | "to-jpg" | "compress" | "remove-background" | "protect" | "watermark" | "page-numbers" | "extract-audio" | "social-size" | "photo-mark" | "upscale");
-    let scratch     = if bundled { Some(scratch_folder()?) } else { None };
+    let grows       = GROWING_ACTIONS.contains(&action);
+    let mut paths   = request.paths.iter().map(PathBuf::from).collect::<Vec<_>>();
+    let first       = paths.first().cloned();
+
+    // The ones that joined while it waited its turn are part of it from the start.
+    if grows && waiting.waiting(request.task_id.as_deref()) > 0 {
+        paths.extend(waiting.take(request.task_id.as_deref()));
+    }
+
+    let bundled = options.bundle.unwrap_or(false) && paths.len() > 1 && BUNDLED_ACTIONS.contains(&action);
+    let scratch = if bundled { Some(scratch_folder()?) } else { None };
 
     // Bundled results are made in the scratch folder first, then zipped into the real destination.
     let work_destination = match &scratch {
@@ -816,49 +874,33 @@ pub fn run_with(params: RunWithParams) -> Result<ActionReport, String> {
         None         => destination.clone(),
     };
 
-    let task     = request.task_id.clone();
-    let keep     = app_settings::read(app).settings.keep_location;
-    let run      = Run { app, paths, destination: work_destination, cancel, reserved: Mutex::new(HashSet::new()), task, keep_location: keep, threads };
-    let all_pdfs = run.paths.iter().all(|path| is_pdf(path));
-    let videos   = run.paths.iter().all(|path| is_video(path));
-    let split    = options.split.clone();
-    let mut page = PageOutput::default();
+    let task    = request.task_id.clone();
+    let keep    = app_settings::read(app).settings.keep_location;
+    let mut run = Run { app, paths, destination: work_destination, cancel, reserved: Mutex::new(HashSet::new()), task, keep_location: keep, threads, before: 0 };
 
-    let collected = match (action, options.format) {
-        ("convert", Some(format))     => run_convert(&run, format),
-        ("to-jpg", _)               => run_to_jpg(&run, options.jpg.unwrap_or_default()),
-        ("compress", _) if all_pdfs => run_reduce_pdf(&run, options.reduce.unwrap_or_default()),
-        ("compress", _) if videos   => run_reduce_video(&run, options.video.unwrap_or_default()),
-        ("compress", _)             => run_compress(&run),
-        ("to-pdf", _)               => run_to_pdf(&run),
-        ("extract-audio", _)        => run_extract_audio(&run, options.audio.unwrap_or_default()),
-        ("remove-background", _)    => run_remove_background(&run, options.background.unwrap_or_default()),
-        ("social-size", _)          => run_social(&run, options.social.unwrap_or_default()),
-        ("photo-mark", _)           => run_photo_mark(&run, &options.mark.unwrap_or_default()),
-        ("upscale", _)              => run_upscale(&run, options.upscale.unwrap_or_default()),
-        ("zip", _)                  => run_zip(&run),
-        ("merge", _)                => run_merge(&run),
-        ("split-pages", _)          => {
-            let (collected, output) = run_split(SplitParams { run: &run, split, bundle: options.bundle.unwrap_or(false) });
-            page = output;
-            collected
+    let (mut collected, page) = run_files(&run, action, &options)?;
+
+    // Files dropped meanwhile go after, in the same batch: one result, one ZIP and one history.
+    while grows && !collected.cancelled {
+        let added = waiting.take(run.task.as_deref());
+        if added.is_empty() {
+            break;
         }
-        ("protect", _)              => run_protect(&run, options.password.as_deref().unwrap_or_default()),
-        ("unlock", _)               => run_unlock(&run, options.password.as_deref().unwrap_or_default()),
-        ("watermark", _)            => run_watermark(&run, options.watermark.as_ref()),
-        ("page-numbers", _)         => run_numbering(&run, options.numbering.as_ref()),
-        ("extract-images", _)       => {
-            let (collected, output) = run_extract_images(&run, options.bundle.unwrap_or(false));
-            page = output;
-            collected
-        }
-        _ => return Err(UNSUPPORTED_ERROR.to_string()),
-    };
+
+        let done     = std::mem::replace(&mut run.paths, added);
+        run.before  += done.len();
+        let (more, _) = run_files(&run, action, &options)?;
+        collected.outcomes.extend(more.outcomes);
+        collected.entries.extend(more.entries);
+        collected.cancelled = more.cancelled;
+    }
+
+    let total = run.total();
 
     // The counted part is over: writing the ZIP and the history is shown as "Guardando…".
     progress::emit(app, ActionProgress::at(&run.task, Stage::Saving));
 
-    let collected = if bundled { bundle(BundleParams { run: &run, collected, destination: &destination, action }) } else { collected };
+    let collected = if bundled { bundle(BundleParams { run: &run, collected, destination: &destination, action, first: first.as_deref() }) } else { collected };
 
     if let Some(folder) = scratch {
         let _ = fs::remove_dir_all(folder);
@@ -1174,7 +1216,7 @@ pub fn begin_page_images(app: &AppHandle, request: PageImagesRequest) -> Result<
     let bundle      = request.bundle.unwrap_or(false);
     let destination = request.destination.unwrap_or_default();
     let control     = app.state::<ActionControl>();
-    let run         = Run { app, paths: vec![source.clone()], destination, cancel: &control.cancelled, reserved: Mutex::new(HashSet::new()), task: None, keep_location: false, threads: usize::MAX };
+    let run         = Run { app, paths: vec![source.clone()], destination, cancel: &control.cancelled, reserved: Mutex::new(HashSet::new()), task: None, keep_location: false, threads: usize::MAX, before: 0 };
     let folder      = if bundle { scratch_folder()? } else { output_folder(&run, &source, IMAGES_SUFFIX)? };
 
     if let Some(task) = &request.task_id {
@@ -1201,7 +1243,7 @@ fn finish_page_images_inner(app: &AppHandle, request: FinishPageImagesRequest) -
     let session     = save_images::close(&app.state::<PageImageSessions>(), request.session).ok_or(SESSION_ERROR)?;
     let control     = app.state::<ActionControl>();
     let destination = session.destination.clone();
-    let run         = Run { app, paths: vec![session.source.clone()], destination, cancel: &control.cancelled, reserved: Mutex::new(HashSet::new()), task: None, keep_location: false, threads: usize::MAX };
+    let run         = Run { app, paths: vec![session.source.clone()], destination, cancel: &control.cancelled, reserved: Mutex::new(HashSet::new()), task: None, keep_location: false, threads: usize::MAX, before: 0 };
     let done        = session.saved.len() as u32;
     let source      = session.source.as_path();
 
@@ -1266,6 +1308,7 @@ pub fn sign_pdf(app: &AppHandle, request: SignRequest) -> Result<ActionReport, S
         task        : request.task_id.clone(),
         keep_location : false,
         threads       : usize::MAX,
+        before        : 0,
     };
 
     run.progress(ProgressParams { current: 0, total: 1, name: &file_name(&source), active: 1 });
@@ -1331,6 +1374,7 @@ pub fn organize_pdf(app: &AppHandle, request: OrganizeRequest) -> Result<ActionR
         task        : request.task_id.clone(),
         keep_location : false,
         threads       : usize::MAX,
+        before        : 0,
     };
 
     run.progress(ProgressParams { current: 0, total: 1, name: &file_name(&source), active: 1 });
@@ -1545,7 +1589,8 @@ pub fn check_pdf_password(request: PasswordCheckRequest) -> bool {
 
 // "Video 2 de 3 · 45 %" (or "45 %" for one): the bar goes by the time made, all videos together.
 fn video_progress(run: &Run, index: usize, done: f64, name: &str) {
-    let total   = run.paths.len();
+    let total   = run.total();
+    let index   = run.before + index;
     let percent = (done * 100.0).round() as u32;
     let detail  = if total > 1 { format!("Video {} de {total} · {percent} %", index + 1) } else { format!("{percent} %") };
     let overall = ((index as f64 + done) / total as f64 * 1000.0) as usize;
@@ -1717,6 +1762,7 @@ pub fn run_single(params: SingleParams) -> Result<ActionReport, String> {
         task          : params.task_id.clone(),
         keep_location : false,
         threads       : usize::MAX,
+        before        : 0,
     };
     let report = |outcomes: Vec<FileOutcome>, batch: Option<&Saved>, cancelled: bool| ActionReport {
         action_id        : params.action.to_string(),
@@ -1791,6 +1837,7 @@ pub fn save_id_photo(app: &AppHandle, request: IdPhotoSaveRequest) -> Result<Act
         task        : request.task_id.clone(),
         keep_location : false,
         threads       : usize::MAX,
+        before        : 0,
     };
     run.progress(ProgressParams { current: 0, total: 1, name: "", active: 1 });
 
@@ -1836,6 +1883,7 @@ pub fn scan_document(app: &AppHandle, request: scan::ScanRequest) -> Result<Acti
         task          : request.task_id.clone(),
         keep_location : false,
         threads       : usize::MAX,
+        before        : 0,
     };
 
     let rendered = scan::render(scan::RenderParams { app, request: &request, cancel: &control.cancelled });

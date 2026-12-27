@@ -9,15 +9,15 @@ import { useIslandDragGesture } from '@/modules/island/hooks/useIslandDragGestur
 import { useIslandFocus } from '@/modules/island/hooks/useIslandFocus';
 import { useIslandHolds } from '@/modules/island/hooks/useIslandHolds';
 import { useIslandMachine } from '@/modules/island/hooks/useIslandMachine';
+import { useIslandPeek } from '@/modules/island/hooks/useIslandPeek';
 import { useIslandSignals } from '@/modules/island/hooks/useIslandSignals';
 import { useIslandTimeline } from '@/modules/island/hooks/useIslandTimeline';
 import { useIslandWatchdog } from '@/modules/island/hooks/useIslandWatchdog';
-import { useLaunchOpen } from '@/modules/island/hooks/useLaunchOpen';
 import type { IslandNotice } from '@/modules/island/interfaces/islandNotice';
 import type { HoldReason } from '@/modules/island/types/holdReason';
 import { createIslandElements } from '@/modules/island/utils/elements';
 import { logBubble, logNav, logPosition } from '@/modules/island/utils/islandLog';
-import { closesOnLeave, closesOnOutside, hoverEnabled, hoverOpens, toIslandState } from '@/modules/island/utils/islandMachine';
+import { closesOnLeave, closesOnOutside, cursorHolds, hidesPeek, hoverEnabled, hoverPeeks, opensByClick, toIslandState } from '@/modules/island/utils/islandMachine';
 import { askedToOpen } from '@/modules/island/utils/responsiveness';
 import { useMainWindow } from '@/modules/main-window/hooks/useMainWindow';
 import type { PanelControlsProps } from '@/modules/main-window/interfaces/mainPanel';
@@ -59,30 +59,35 @@ export const useIsland = () => {
 
   // Where the island is docked; dragging it (below) moves it to another edge, corner or screen.
   const onMoving     = useCallback((on: boolean) => send({ type: 'moving', on }), [send]);
-  const dock         = useIslandDock({ onMoving });
+  const dock         = useIslandDock({ onMoving, peeking: machine.peeking });
   const placementRef = useRef(dock.placement);
 
   const { takeFocus, releaseFocus } = useIslandFocus();
-  const { transitionTo, hide, hover, limbsVisible, notice, showNotice, isMoving, relayout } = useIslandTimeline({ elements, mascotRef: panel.avatarRef, placementRef });
+  const { transitionTo, hide, hover, limbsVisible, notice, showNotice, isMoving, relayout, appear, vanish, stay } = useIslandTimeline({ elements, mascotRef: panel.avatarRef, placementRef });
 
   // A new place (dropped, changed in Ajustes, another screen) or a new way to rest (island or hidden):
   // drawn there at once, in its current state. The machine learns how it rests.
   useEffect(() => {
-    send({ type: 'rest', rest: dock.placement.rest });
+    send({ type: 'rest', rest: dock.rest });
     if (placementRef.current === dock.placement) return;
 
+    const peeks          = placementRef.current.rest === 'hidden' && machine.peeking;
     placementRef.current = dock.placement;
     logPosition('redibujo la isla en su lugar nuevo');
     logNav(`isla redibujada (placement nuevo, fase ${phaseRef.current})`);
     relayout();
-  }, [dock.placement, relayout, send]);
+    if (peeks) appear();
+  }, [dock.placement, dock.rest, machine.peeking, relayout, appear, send]);
+
+  useEffect(() => send({ type: 'opens', opens: dock.opens }), [dock.opens, send]);
 
   const hidden = machine.rest === 'hidden';
   const bubble = machine.rest === 'bubble';
 
   useBubbleLog(bubble);
 
-  const expandOnHover   = useCallback(() => send({ type: 'expand', pin: false }), [send]);
+  const openLoose       = useCallback(() => send({ type: 'expand', pin: false }), [send]);
+  const setPeek         = useCallback((on: boolean) => send({ type: 'peek', on }), [send]);
   const openPinned      = useCallback(() => send({ type: 'expand', pin: true }), [send]);
   const openByClick     = useCallback(() => send({ type: 'expand', pin: false, click: true }), [send]);
   const collapseNow     = useCallback(() => send({ type: 'collapse', farewell: true }), [send]);
@@ -131,8 +136,6 @@ export const useIsland = () => {
 
   const { inside, dragging } = useIslandSignals({ onFullscreenEnter, onFullscreenExit, onOpenRequest: openPinned, onShowRequest: openByClick, onTrayVisibility, onCapture });
 
-  useLaunchOpen({ onOpen: openPinned });
-
   useEffect(() => {
     logPosition(`cursor ${inside ? 'dentro' : 'fuera'} de la isla`);
     send({ type: 'pointer', inside });
@@ -144,7 +147,7 @@ export const useIsland = () => {
 
   useEffect(() => {
     if (machine.phase === 'collapsed') hover(hovering);
-  }, [machine.phase, hovering, hover]);
+  }, [machine.phase, machine.peeking, hovering, hover]);
 
   // What the person is in the middle of keeps it open (the machine decides, see isHeldOpen).
   const dialogs = useIslandHolds();
@@ -169,16 +172,19 @@ export const useIsland = () => {
     if (panel.welcome.visible) send({ type: 'expand', pin: false });
   }, [panel.welcome.visible, send]);
 
-  // The bubble opens with a click and does not close when the cursor leaves (see hoverOpens).
+  // The bubble opens with a click and does not close when the cursor leaves (see hoverOpens); the pill
+  // chosen to open with a click does close.
   useIslandAutoToggle({
     state,
-    inside   : hoverOpens(machine),
+    inside   : cursorHolds(machine),
     dragging,
     blocked  : !closesOnLeave(machine),
     reveal   : hidden ? dock.reveal : null,
-    expand   : expandOnHover,
+    expand   : openLoose,
     collapse : collapseOnLeave,
   });
+
+  useIslandPeek({ peeks: hoverPeeks(machine), hides: hidesPeek(machine), reveal: dock.reveal, onPeek: setPeek, vanish, stay });
 
   // Since when an opening is asked for and not done (the watchdog's "not answering").
   const askedAt = useRef<number | null>(null);
@@ -403,15 +409,18 @@ export const useIsland = () => {
 
   // A click that ends a drag never opens it. Open, a click on Glup closes the bubble (Glup is the bubble).
   const consumeClick  = drag.consumeClick;
+  const byClick       = opensByClick(machine);
   const onMascotClick = useCallback(() => {
     if (bubble) logBubble(`clic en la burbuja (${machine.phase}, arrastrando=${machine.moving})`);
     if (consumeClick()) return;
     if (state === 'collapsed') {
       askedAt.current ??= Date.now();
-      openPinned();
+      // Opened by its click, with the cursor on it: it closes when the cursor leaves, as always.
+      if (byClick && machine.inside) openLoose();
+      else openPinned();
     }
     else if (bubble && machine.phase === 'expanded') collapseNow();
-  }, [state, bubble, machine.phase, machine.moving, openPinned, collapseNow, consumeClick]);
+  }, [state, bubble, byClick, machine.phase, machine.moving, machine.inside, openPinned, openLoose, collapseNow, consumeClick]);
 
   const controls = useMemo<PanelControlsProps>(
     () => ({ pinned: machine.pinned, onTogglePin: togglePin, onCollapse: collapseNow }),
@@ -429,6 +438,8 @@ export const useIsland = () => {
     placement          : dock.placement,
     dragging           : dock.dragging,
     pendingSelection   : state === 'collapsed' && pending,
+    // The whole closed island is a button: the bubble, or the pill that opens with a click.
+    clickable          : state === 'collapsed' && (bubble || byClick),
     onMascotClick,
     onPanelPointerDown,
     onDragPointerDown  : drag.onPointerDown,

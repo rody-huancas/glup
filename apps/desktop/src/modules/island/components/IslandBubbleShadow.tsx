@@ -1,5 +1,5 @@
 import type { IslandPlacement } from '@/modules/dock/interfaces/islandPlacement';
-import { getBubbleStyle } from '@/modules/island/utils/islandStyles';
+import { getRestStyle } from '@/modules/island/utils/islandStyles';
 import { cx } from '@/shared/utils/classNames';
 
 interface IslandBubbleShadowProps {
@@ -13,6 +13,6 @@ export const IslandBubbleShadow = ({ visible, placement }: IslandBubbleShadowPro
   <div
     aria-hidden
     className={cx('pointer-events-none absolute rounded-full shadow-md transition-opacity duration-150 motion-reduce:transition-none', visible ? 'opacity-100' : 'opacity-0')}
-    style={getBubbleStyle(placement)}
+    style={getRestStyle(placement)}
   />
 );

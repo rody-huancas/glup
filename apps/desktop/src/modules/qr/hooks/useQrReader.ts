@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { naturalOrder } from '@/modules/actions/utils/naturalOrder';
 import { getFileName } from '@/modules/actions/utils/paths';
 import { loadPdf } from '@/modules/pdf/services/pdfDocument';
 import { canvasToBytes, renderPage } from '@/modules/pdf/utils/renderPage';
@@ -38,11 +39,19 @@ export const useQrReader = () => {
     setReading(true);
     setProblem(null);
     try {
-      const pdfs   = paths.filter((path) => path.toLowerCase().endsWith('.pdf'));
-      const images = paths.filter((path) => !pdfs.includes(path));
-      const read   = images.length > 0 ? await readQrFiles(images) : [];
-      const found  = read.map((file): CodeSource => ({ id: newId(), label: file.name, codes: file.codes, error: file.error }));
-      for (const pdf of pdfs) found.push(...(await readPdf(pdf).catch((): CodeSource[] => [{ id: newId(), label: getFileName(pdf), codes: [], error: QR_READ_TEXTS.none }])));
+      const ordered = naturalOrder(paths);
+      const isPdf   = (path: string) => path.toLowerCase().endsWith('.pdf');
+      const images  = ordered.filter((path) => !isPdf(path));
+      const read    = images.length > 0 ? await readQrFiles(images) : [];
+      const found: CodeSource[] = [];
+      for (const path of ordered) {
+        if (isPdf(path)) {
+          found.push(...(await readPdf(path).catch((): CodeSource[] => [{ id: newId(), label: getFileName(path), codes: [], error: QR_READ_TEXTS.none }])));
+          continue;
+        }
+        const file = read.find((item) => item.path === path);
+        if (file) found.push({ id: newId(), label: file.name, codes: file.codes, error: file.error });
+      }
       add(found);
     } finally {
       setReading(false);

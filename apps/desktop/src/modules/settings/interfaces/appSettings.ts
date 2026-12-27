@@ -1,5 +1,6 @@
 import type { BubbleSpot } from '@/modules/dock/interfaces/bubbleSpot';
 import type { IslandDock } from '@/modules/dock/interfaces/islandDock';
+import type { IslandOpen } from '@/modules/dock/types/islandOpen';
 import type { IslandRest } from '@/modules/dock/types/islandRest';
 import type { IslandBorder } from '@/modules/island/types/islandBorder';
 import type { ReduceLevel } from '@/modules/pdf/types/reduceLevel';
@@ -41,6 +42,8 @@ export interface AppSettings {
   // (ms) and its notice seen, changed through set_island_mode; where the bubble floats.
   islandRest            : IslandRest;
   islandBubble          : BubbleSpot | null;
+  // "Abrir la isla": resting the cursor on it or with a click, changed through set_island_mode too.
+  islandOpen            : IslandOpen;
   revealDelay           : number | null;
   hiddenIntroSeen       : boolean;
   islandShortcut        : string | null;
@@ -58,6 +61,8 @@ export interface AppSettings {
   sendToOff             : boolean;
   // «¿Cómo te llamo?» (null: the name of the Windows account).
   userName              : string | null;
+  // "Abrir Glup al encender la computadora", as chosen; changed through set_autostart.
+  autostart             : boolean | null;
 }
 
 export interface SettingsView extends AppSettings {

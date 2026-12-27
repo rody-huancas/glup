@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { IslandPlacement } from '@/modules/dock/interfaces/islandPlacement';
-import { dockRegion, regionShape } from '@/modules/dock/utils/dockLayout';
+import { dockRegion, dockZone, regionShape } from '@/modules/dock/utils/dockLayout';
 import { ISLAND_WATCHDOG_INTERVAL } from '@/modules/island/constants/island';
 import type { IslandEvent, IslandMachine } from '@/modules/island/interfaces/islandMachine';
 import { logIsland, logNav } from '@/modules/island/utils/islandLog';
@@ -100,7 +100,7 @@ export const useIslandWatchdog = ({ machine, send, isMoving, placementRef, asked
       if (!same) {
         logIsland(`vigilante: región ${actual.width}x${actual.height} en ${actual.x},${actual.y} (${now.phase}), corrijo a ${expected.width}x${expected.height} en ${expected.x},${expected.y}`);
         logNav(`set_island_area (vigilante) → ${kind}`);
-        await setIslandArea(expected, regionShape(placementRef.current, kind));
+        await setIslandArea({ rect: expected, zone: dockZone(placementRef.current, kind), shape: regionShape(placementRef.current, kind) });
       }
     };
 

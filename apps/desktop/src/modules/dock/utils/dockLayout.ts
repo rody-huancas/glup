@@ -81,6 +81,15 @@ export const dockRegion = (placement: IslandPlacement, area: DockArea): Rect => 
   return inside(pill, frame);
 };
 
+// Where the cursor counts as on the island for each moment: exactly what is seen, without the room the
+// region keeps for the hover, the shake and the overshoot (while it opens, the panel it will be).
+export const dockZone = (placement: IslandPlacement, area: DockArea): Rect => {
+  if (area === 'collapsed' && placement.rest === 'hidden') return dockRegion(placement, area);
+
+  const frame = { x: 0, y: 0, width: placement.frame.width, height: placement.frame.height };
+  return inside(shapeBox(placement, dockShape(placement, area === 'frame' ? 'expanded' : area)), frame);
+};
+
 // Everything the opening bubble can cover: the bubble and the panel with its elastic overshoot (the same
 // room the edges keep for it, on every side).
 const bubbleReach = (placement: IslandPlacement): Rect => {
