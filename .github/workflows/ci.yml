@@ -49,9 +49,12 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # ONNX Runtime is downloaded outside target: without it, a restored build looks for a library that is
+      # not there. Windows keeps its cache as it was.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          cache-directories: ${{ runner.os == 'Linux' && '~/.cache/ort.pyke.io' || runner.os == 'macOS' && '~/Library/Caches/ort.pyke.io' || '' }}
           cache-on-failure: true
 
       - run: pnpm install --frozen-lockfile
