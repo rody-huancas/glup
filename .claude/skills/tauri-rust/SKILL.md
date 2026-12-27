@@ -121,6 +121,9 @@ src-tauri/
     (`NtQuerySystemInformation`, como el Administrador de tareas) y solo se abre un proceso nuevo para
     leer su ruta; una lectura cuesta unos 10 ms de procesador (la prueba lo mide). «Cerrar» manda
     `WM_CLOSE` a sus ventanas y espera; forzar (`TerminateProcess`) solo si se pide después.
+    El tiempo encendida sale del reloj de energía de Windows (`PowerClock` en `system.rs`:
+    `QueryInterruptTime` y `LastWakeTime`), no del registro de eventos: cuenta desde lo último entre el
+    arranque completo y la vuelta de una suspensión, hibernación o apagado con «inicio rápido».
     «Ordenar una carpeta» (`services/folder_sort/`): lo que decide es puro y con pruebas en carpetas
     temporales (`classify.rs` lee `categories.json` con `include_str!`; `filters.rs`, `plan.rs`); mover
     es `mover.rs` (renombrar sin reemplazar, o copiar y comparar si cruza de disco) y deshacer,
