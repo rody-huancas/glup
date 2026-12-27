@@ -42,6 +42,7 @@ pub mod social;
 pub mod space;
 pub mod startup;
 pub mod taskbar;
+pub mod task_files;
 pub mod tasks;
 pub mod transcribe;
 pub mod text;

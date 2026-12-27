@@ -3,7 +3,10 @@ use std::{collections::HashMap, sync::Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::services::actions::{ActionProgress, ActionReport};
+use crate::services::{
+    actions::{ActionProgress, ActionReport},
+    task_files::TaskFiles,
+};
 
 pub const TASK_FINISHED_EVENT: &str = "task-finished";
 
@@ -114,4 +117,5 @@ pub fn list(app: &AppHandle) -> Vec<TaskRecord> {
 
 pub fn dismiss(app: &AppHandle, id: &str) {
     with_tasks(app, |tasks| tasks.remove(id));
+    app.state::<TaskFiles>().forget(id);
 }

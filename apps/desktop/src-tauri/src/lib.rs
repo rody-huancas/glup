@@ -52,6 +52,7 @@ pub fn run() {
         .manage(ActionControl::default())
         .manage(PageImageSessions::default())
         .manage(TaskRegistry::default())
+        .manage(services::task_files::TaskFiles::default())
         .manage(CleanupState::default())
         .manage(services::folder_sort::FolderSortState::default())
         .manage(services::scan::ScanState::default())
