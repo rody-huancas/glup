@@ -11,9 +11,10 @@ export const STUCK_DRAG_CHECKS = 2;
 const CLOSED: IslandPhase[] = ['collapsed', 'notice'];
 
 // The cursor rests on the closed pill asking it to open (not just closed under it, not being dragged).
-// The bubble opens with a click only, and a click is counted apart.
+// Opened with a click only (the bubble, or chosen in Ajustes) the cursor asks nothing, and a click is
+// counted apart.
 export const askedToOpen = (machine: IslandMachine): boolean =>
-  CLOSED.includes(machine.phase) && machine.rest === 'pill' && machine.inside && !machine.locked && !machine.moving;
+  CLOSED.includes(machine.phase) && machine.rest === 'pill' && machine.opens === 'hover' && machine.inside && !machine.locked && !machine.moving;
 
 interface UnresponsiveParams {
   askedAt  : number | null;

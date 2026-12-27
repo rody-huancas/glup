@@ -50,6 +50,8 @@ describe('an island that stops answering', () => {
     // Hidden at rest there is no pill to rest on; the bubble opens with a click, not by resting on it.
     expect(askedToOpen({ ...resting, rest: 'hidden' })).toBe(false);
     expect(askedToOpen({ ...resting, rest: 'bubble' })).toBe(false);
+    // Nor the pill chosen to open only with a click.
+    expect(askedToOpen({ ...resting, opens: 'click' })).toBe(false);
 
     expect(isUnresponsive({ askedAt: 1000, now: 1000 + UNRESPONSIVE_MS - 1, phase: 'collapsed', dragging: false })).toBe(false);
     expect(isUnresponsive({ askedAt: 1000, now: 1000 + UNRESPONSIVE_MS, phase: 'collapsed', dragging: false })).toBe(true);
