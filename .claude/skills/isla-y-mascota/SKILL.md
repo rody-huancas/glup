@@ -71,7 +71,7 @@ visible y clicable** al estado actual, para que los clics alrededor lleguen a la
 - **No bloquea nada**: en reposo la región de la ventana queda **vacía** (`set_island_area` con
   `clickable: false`): ni clics ni arrastres de ventanas de abajo. Lo que la trae es Rust: el
   `cursor_tracker` vigila la **zona de aparición** (`revealZone`: una franja de 2 px contra el borde,
-  del largo de la pastilla, o un cuadrado de 24 px en la esquina, más su margen; `zone_hit`, con
+  del largo de la pastilla, o un cuadrado de 24 px en la esquina, más 8 px hacia adentro de la pantalla; `zone_hit`, con
   pruebas) y la isla se abre si el cursor se queda ahí el retraso de Ajustes (`reveal`, de 0,15 a
   0,8 s; `getToggleDelay`). Arrastrar un archivo al borde la abre igual y se suelta en el panel.
 - También la abren su **atajo** («Abrir y cerrar Glup», Ctrl+Alt+Shift+G por defecto; abre y cierra,
@@ -156,9 +156,10 @@ solo traduce cada fase en animación, región y foco.
 
 | Situación | Qué pasa |
 | --- | --- |
-| Cursor sobre la pastilla 120 ms | Se infla y se despliega el panel |
+| Cursor quieto sobre la pastilla 200 ms | Se infla y se despliega el panel (con «Al hacer clic» solo se infla y se ilumina) |
+| Cursor sobre la pastilla mientras se recoge | Nada: los 200 ms cuentan desde que terminó de recogerse. Un clic o un archivo arrastrado sí la abren |
 | Archivo arrastrado hacia la pastilla | Se despliega al instante, zona de soltar en mint |
-| Cursor fuera del panel 350 ms | Se recoge, aunque haya una tarea en curso (la pastilla muestra su progreso) |
+| Cursor fuera del panel 300 ms | Se recoge, aunque haya una tarea en curso (la pastilla muestra su progreso) |
 | La persona está en medio de algo | No se recoge al salir el cursor: fijada, archivo arrastrándose encima, paso con lista o cuadrícula (ordenar, páginas, formato, nivel), pantalla de firma o un diálogo abierto (confirmación de Limpieza o de «Limpiar historial», crear firma, selector de archivos o carpetas, escuchar un atajo nuevo en Ajustes) |
 | Recoger o Esc | Se recoge con despedida de Glup |
 | Tarea termina con la isla recogida | Aviso ancho 4 s con el resultado |
