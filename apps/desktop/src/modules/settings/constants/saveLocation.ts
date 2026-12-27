@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS: SettingsView = {
   dismissedTips         : [],
   explorerMenuOff       : false,
   sendToOff             : false,
+  autostart             : null,
   userName              : null,
   folderMissing         : false,
 };

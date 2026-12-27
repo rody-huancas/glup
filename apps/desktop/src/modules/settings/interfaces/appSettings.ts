@@ -58,6 +58,8 @@ export interface AppSettings {
   sendToOff             : boolean;
   // «¿Cómo te llamo?» (null: the name of the Windows account).
   userName              : string | null;
+  // "Abrir Glup al encender la computadora", as chosen; changed through set_autostart.
+  autostart             : boolean | null;
 }
 
 export interface SettingsView extends AppSettings {

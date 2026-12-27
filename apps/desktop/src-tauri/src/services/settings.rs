@@ -92,6 +92,9 @@ pub struct Settings {
     pub send_to_off: bool,
     // Ajustes › General › «¿Cómo te llamo?»: the name of the greeting in Inicio (None: the account's).
     pub user_name: Option<String>,
+    // "Abrir Glup al encender la computadora", as chosen (None: never): the entry of Windows is made to
+    // match it at every start (see startup::repair).
+    pub autostart: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
